@@ -158,7 +158,10 @@ namespace Sango2.Game.Battle
                     case Msg.Draw: if (Index < Side.Count) Draw(Index, Index == Side.Cursor); return;
                     case Msg.Mouse:
                         if (ms.Event.RightClick && Contains(ms.Event.X, ms.Event.Y) && Index < Side.Count)
-                            UnityEngine.Debug.Log("[WarPrep] general info 0x48A888 not ported yet");   // part E
+                        {
+                            InfoScreens.Current = Side.Slots[Index].Gen;                 // 0x44960B / 0x449780
+                            InfoScreens.OpenInfo(_s.G, ms, null);
+                        }
                         break;
                     case Msg.Activate:
                         if (Index >= Side.Count) return;

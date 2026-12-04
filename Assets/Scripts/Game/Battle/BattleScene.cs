@@ -160,7 +160,10 @@ namespace Sango2.Game.Battle
                 }
             }
             else if (mx > 7 && mx < 0x6B && my > 0x15F && my < 0x1D8)
-                Debug.Log("[Battle] general info screen not ported yet");          // 0x48A888 (Task 7)
+            {
+                InfoScreens.Current = Battlefield.Side1.Gen;                       // DAT_004a6650
+                InfoScreens.OpenInfo(G, Menus, null);                              // 0x48A888
+            }
             bool edges = !Application.isMobilePlatform && Platform.DevCapture.Clicks.Length == 0;   // touch drags instead
             if (p.Dragging)
             {

@@ -195,8 +195,19 @@ namespace Sango2.Game
                             d.MoveTo(190, 400);
                             return;
                         }
+                        case 4:   // 武將資料 0x425CA2
+                            p.Root.Sound.Play("ACCEPT");
+                            p.ClosePalaceMenus();
+                            ms.Open(new InfoScreens.GeneralList(p.G, n => p.Root.Sound.Play(n),
+                                () => Lists.KingGenerals(Session.State.Player, 1, 1)) { OnClose = _ => p.OpenPalaceMenus() });
+                            return;
+                        case 5:   // 勢力地圖 0x42807A
+                            p.Root.Sound.Play("ACCEPT");
+                            p.ClosePalaceMenus();
+                            InfoScreens.OpenPowerMap(p.G, ms, _ => p.OpenPalaceMenus());
+                            return;
                         default:
-                            // 自治施行 / 搜索 / 開發 / 使用物品 / 武將資料 / 勢力地圖 / 進度存檔 / 進度讀取: being ported.
+                            // 自治施行 / 搜索 / 開發 / 使用物品 / 進度存檔 / 進度讀取: being ported.
                             p.Root.Sound.Play("ACCEPT");
                             return;
                     }

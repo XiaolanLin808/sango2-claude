@@ -171,7 +171,15 @@ namespace Sango2.Game.Map
                 ms.Broadcast(_panel, Msg.SlideAway); ms.Broadcast(this, Msg.SlideAway);   // 0x40E578
                 return;
             }
-            // 徵兵 (B2) / 武將資料 (A.14, E): being ported.
+            if (k == 4)   // 武將資料 0x4118F0 → 0x4875B8
+            {
+                ms.Open(new InfoScreens.GeneralList(_g, _sound, () => MapWorld.CityGenList(C, 1, 1))
+                {
+                    OnClose = m => { m.Broadcast(_panel, Msg.SlideBack); m.Broadcast(this, Msg.SlideBack); }   // 0x40E546
+                });
+                ms.Broadcast(_panel, Msg.SlideAway); ms.Broadcast(this, Msg.SlideAway);   // 0x40E578
+                return;
+            }
             UnityEngine.Debug.Log("[Map] city command not ported yet: " + k);
         }
 

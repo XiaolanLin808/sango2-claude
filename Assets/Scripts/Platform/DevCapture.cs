@@ -19,7 +19,7 @@ namespace Sango2.Platform
         /// <summary><c>-sango2-battletime N</c>: start battles with N ticks on the clock instead of 11880.</summary>
         public static int BattleTime;
         public static bool Charge;   // -sango2-charge: every battle group starts on order 1 (advance)
-        public static (float t, int x, int y)[] Clicks = Array.Empty<(float, int, int)>();
+        public static (float t, int x, int y, bool right)[] Clicks = Array.Empty<(float, int, int, bool)>();
 
         public static void InstallIfRequested(GameObject host)
         {
@@ -32,11 +32,12 @@ namespace Sango2.Platform
             {
                 if (args[i] == "-sango2-click")
                 {
-                    var list = new System.Collections.Generic.List<(float, int, int)>();
+                    var list = new System.Collections.Generic.List<(float, int, int, bool)>();
                     foreach (var part in args[i + 1].Split(';'))
                     {
                         var tp = part.Split(':'); var xy = tp[1].Split(',');
-                        list.Add((float.Parse(tp[0], System.Globalization.CultureInfo.InvariantCulture), int.Parse(xy[0]), int.Parse(xy[1])));
+                        bool r = xy[1].EndsWith("R");   // "t:x,yR" = right click
+                        list.Add((float.Parse(tp[0], System.Globalization.CultureInfo.InvariantCulture), int.Parse(xy[0]), int.Parse(xy[1].TrimEnd('R')), r));
                     }
                     Clicks = list.ToArray();
                 }

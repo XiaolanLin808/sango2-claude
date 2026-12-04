@@ -195,8 +195,12 @@ namespace Sango2.Game.Map
                 _u._sound("ACCEPT");
                 switch (k)
                 {
-                    case 0:   // 武將資料 → 0x488850 / info screens (part E): not ported yet
-                        UnityEngine.Debug.Log("[Map] army general list not ported yet");
+                    case 0:   // 武將資料 → 0x488850 (C.18)
+                        ms.Open(new InfoScreens.GeneralList(_u._g, _u._sound, () => MapWorld.TroopGenList(T, 1, 1))
+                        {
+                            OnCancel = m => _u.Show(m)   // 0x40E5AA
+                        });
+                        _u.Hide(ms);                     // 0x40E5DC
                         return;
                     case 1:   // 變更目的: close every menu, then the destination prompt
                         while (ms.Current != null) ms.Close(ms.Current);

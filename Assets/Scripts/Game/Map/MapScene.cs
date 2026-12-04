@@ -191,7 +191,11 @@ namespace Sango2.Game.Map
             {
                 case 0:
                     _system = _system ?? new SystemMenu(G, n => Root.Sound.Play(n), () => FadeOutThen(() => Root.Switch(new TitleScene())),
-                        k => Debug.Log("[Map] system menu item not ported yet: " + k));
+                        k =>
+                        {
+                            if (k == 0) InfoScreens.OpenPowerMap(G, Menus, null);      // 0x41F302
+                            else Debug.Log("[Map] system menu item not ported yet: " + k);
+                        });
                     Menus.Open(_system);
                     _system.MoveTo(System.Math.Min(mx, 466), System.Math.Min(my, 254));
                     break;

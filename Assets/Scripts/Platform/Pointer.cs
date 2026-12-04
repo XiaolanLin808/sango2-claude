@@ -33,7 +33,8 @@ namespace Sango2.Platform
             if (_injected < DevCapture.Clicks.Length && Time.realtimeSinceStartup >= DevCapture.Clicks[_injected].t)
             {
                 var c = DevCapture.Clicks[_injected++];
-                Pos = new Vector2Int(c.x, c.y); Click = LeftDown = LeftUp = true;
+                Pos = new Vector2Int(c.x, c.y);
+                if (c.right) RightDown = true; else Click = LeftDown = LeftUp = true;
                 return;
             }
 
