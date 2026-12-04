@@ -58,14 +58,14 @@ namespace Sango2.Boot
             TryOpenData();
         }
 
-        /// <summary>Opens the game data if present; otherwise shows the import instructions.</summary>
+        /// <summary>Opens the game data (bundled in the app, or copied to Documents); without it shows one error line.</summary>
         public void TryOpenData()
         {
             Data?.Dispose();
             Data = null;
             try { Data = GameData.Open(); }
             catch (System.Exception e) { Debug.LogError("Opening game data failed: " + e); }
-            if (Data == null) { Switch(new ImportScene()); return; }
+            if (Data == null) { Switch(new MissingDataScene()); return; }
             Sound.Attach(Data);
             Switch(SceneFactory.First());
         }
@@ -110,7 +110,7 @@ namespace Sango2.Boot
         void OnApplicationFocus(bool focus)
         {
             // Returning from the Files app after copying the PAK: pick it up without a restart.
-            if (focus && Data == null && Scene is ImportScene) TryOpenData();
+            if (focus && Data == null && Scene is MissingDataScene) TryOpenData();
         }
 
         void OnDestroy() => Data?.Dispose();

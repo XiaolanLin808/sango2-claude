@@ -97,7 +97,7 @@ jobs:
             echo "Sideload with AltStore / SideStore / Sideloadly / TrollStore, then copy Sango2.PAK (and MP3/) into the app's folder in the Files app."
           } >> "$GITHUB_STEP_SUMMARY"
       # Smoke test: run the app in the iOS Simulator (landscape) and keep a screenshot plus the app's own
-      # log (Documents/sango2.log). No game data in CI, so the expected screen is the import screen.
+      # log (Documents/sango2.log). No game data in CI (it is added locally by Tools/pack_ipa.py), so the expected screen is the one-line "data missing" message.
       - name: Simulator smoke test
         run: |
           set -euo pipefail
