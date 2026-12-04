@@ -85,7 +85,7 @@ namespace Sango2.Boot
                 var white = new Color32(235, 235, 235, 255); var gold = new Color32(240, 200, 90, 255);
                 float y = area.y;
                 y += layer.Queue("三国群英传2 — 需要游戏数据 / Game data needed", area.x, y, area.width, Mathf.RoundToInt(fs * 1.25f), gold) + fs * 0.5f;
-                y += layer.Queue(Body + "Data folder: " + Application.persistentDataPath, area.x, y, area.width, fs, white);
+                y += layer.Queue(Body + "Data folder: " + Application.persistentDataPath, area.x, y, area.width, fs, white, by - fs * 0.3f);
                 const string label = "已复制, 重新检测 / Check again";
                 layer.Queue(label, area.center.x - layer.Measure(label, fs) / 2, by + (bh - fs * 1.2f) / 2, area.width, fs, white);
                 return;

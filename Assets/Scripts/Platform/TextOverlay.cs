@@ -97,7 +97,7 @@ namespace Sango2.Platform
         /// Queues text at (x, yTop) in screen pixels with a top-left origin (IMGUI coordinates), wrapped at
         /// <paramref name="maxW"/> and at '\n'. Call every frame (Repaint only). Returns the height used.
         /// </summary>
-        public float Queue(string s, float x, float yTop, float maxW, int px, Color32 c)
+        public float Queue(string s, float x, float yTop, float maxW, int px, Color32 c, float maxBottom = float.MaxValue)
         {
             float lineH = px * 1.45f, y = yTop;
             foreach (var para in s.Split('\n'))
@@ -109,11 +109,13 @@ namespace Sango2.Platform
                     float a = _font.Get(ch, px, out var ci) ? ci.advance : 0;
                     if (w + a > maxW && line.Length > 0)
                     {
+                        if (y + px * 1.2f > maxBottom) return y - yTop;
                         _free.Add(new Free { S = line.ToString(), X = x, Y = y, Px = px, C = c });
                         line.Clear(); w = 0; y += lineH;
                     }
                     line.Append(ch); w += a;
                 }
+                if (y + px * 1.2f > maxBottom) return y - yTop;
                 if (line.Length > 0) _free.Add(new Free { S = line.ToString(), X = x, Y = y, Px = px, C = c });
                 y += lineH;
             }
