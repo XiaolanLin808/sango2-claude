@@ -68,6 +68,7 @@ namespace Sango2.Data
         {
             if (len < 0) len = s.Length - start;
             int x0 = x, end = start + len;
+            bool rec = HiText.Recording(fb);
             for (int i = start; i < end; i++)
             {
                 byte b = s[i];
@@ -76,20 +77,29 @@ namespace Sango2.Data
                 if (IsLead(b) && i + 1 < end)
                 {
                     int g = GlyphOf(b, s[i + 1]);
-                    if (g >= 0) DrawBits(fb, _wide, g * _wideBytesPerRow * Size, _wideBytesPerRow, WideWidth, x, y, color);
+                    if (g >= 0)
+                    {
+                        int h = rec ? HiText.Begin(fb, b, s[i + 1], x, y, WideWidth, Size, color) : -1;
+                        DrawBits(fb, _wide, g * _wideBytesPerRow * Size, _wideBytesPerRow, WideWidth, x, y, color, h);
+                        if (h >= 0) HiText.End(h);
+                    }
                     x += WideWidth; i++;
                 }
                 else
                 {
                     if (_narrow != null)
-                        DrawBits(fb, _narrow, b * _narrowBytesPerRow * Size, _narrowBytesPerRow, NarrowWidth, x, y, color);
+                    {
+                        int h = rec ? HiText.Begin(fb, 0, b, x, y, NarrowWidth, Size, color) : -1;
+                        DrawBits(fb, _narrow, b * _narrowBytesPerRow * Size, _narrowBytesPerRow, NarrowWidth, x, y, color, h);
+                        if (h >= 0) HiText.End(h);
+                    }
                     x += NarrowWidth;
                 }
             }
             return x;
         }
 
-        void DrawBits(FrameBuffer fb, byte[] bits, int off, int bpr, int w, int x, int y, ushort color)
+        void DrawBits(FrameBuffer fb, byte[] bits, int off, int bpr, int w, int x, int y, ushort color, int hi)
         {
             var px = fb.Pixels;
             for (int r = 0; r < Size; r++)
@@ -103,7 +113,9 @@ namespace Sango2.Data
                     if ((bits[ro + (c >> 3)] & (0x80 >> (c & 7))) == 0) continue;
                     int tx = x + c;
                     if (tx < fb.ClipX0 || tx >= fb.ClipX1) continue;
-                    px[ty * fb.Width + tx] = color;
+                    int p = ty * fb.Width + tx;
+                    if (hi >= 0) HiText.Log(hi, p, px[p]);
+                    px[p] = color;
                 }
             }
         }

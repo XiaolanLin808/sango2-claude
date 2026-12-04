@@ -29,6 +29,8 @@ namespace Sango2.Platform
         Vector2Int _lastScreen;
         Mesh _quad;
         GameObject _quadGo;
+        TextOverlay _text;
+        ushort[] _upload;
 
         void Awake()
         {
@@ -54,6 +56,10 @@ namespace Sango2.Platform
             mr.sharedMaterial = _mat;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
+            var map = Resources.Load<TextAsset>("Big5Map");
+            HiText.SetMap(map != null ? map.bytes : null);
+            try { _text = new TextOverlay(); } catch (System.Exception e) { Debug.LogWarning("System font unavailable: " + e.Message); }
+            if (_text == null || !_text.Ok) { _text = null; HiText.Enabled = false; }
             Layout(true);
         }
 
@@ -82,6 +88,8 @@ namespace Sango2.Platform
             {
                 var old = Frame;
                 Frame = new FrameBuffer(w, LogicalHeight);
+                HiText.Target = Frame; HiText.Clear();
+                _upload = new ushort[Frame.Pixels.Length];
                 if (_tex != null) Destroy(_tex);
                 _tex = new Texture2D(w, LogicalHeight, TextureFormat.RGB565, false, false)
                 {
@@ -100,8 +108,21 @@ namespace Sango2.Platform
         /// <summary>Uploads the framebuffer; call once per frame after drawing.</summary>
         public void Present()
         {
-            _mat.SetFloat("_Bright", Mathf.Clamp(Brightness, 0, 16) / 16f);
-            _tex.SetPixelData(Frame.Pixels, 0);
+            float bright = Mathf.Clamp(Brightness, 0, 16) / 16f;
+            _mat.SetFloat("_Bright", bright);
+            var pixels = Frame.Pixels;
+            if (_text != null)
+            {
+                // Intact glyphs are taken out of the uploaded frame and redrawn at screen resolution.
+                if (HiText.Glyphs.Count > 0)
+                {
+                    System.Array.Copy(pixels, _upload, pixels.Length);
+                    if (HiText.Resolve(pixels, _upload) > 0) pixels = _upload;
+                }
+                _text.Build(ScreenRect, Frame.Width, Frame.Height, bright);
+                HiText.Clear();
+            }
+            _tex.SetPixelData(pixels, 0);
             _tex.Apply(false, false);
         }
 
