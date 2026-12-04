@@ -27,7 +27,9 @@ namespace Sango2.Boot
 
         public static IEnumerable<string> CandidateRoots()
         {
-            yield return Application.persistentDataPath;   // iOS: <app>/Documents
+            yield return Application.persistentDataPath;   // iOS: <app>/Documents (files the player copies there take priority)
+            // Data packed into the app itself (Tools/pack_ipa.py adds it to Payload/<app>/Data/Raw after the CI build).
+            if (Directory.Exists(Application.streamingAssetsPath)) yield return Application.streamingAssetsPath;
             var env = Environment.GetEnvironmentVariable("SANGO2_DIR");
             if (!string.IsNullOrEmpty(env)) yield return env;
 #if UNITY_EDITOR || UNITY_STANDALONE
