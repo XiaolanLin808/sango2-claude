@@ -32,17 +32,25 @@ namespace Sango2.Game
     }
 
     /// <summary>
-    /// Game state 1, the strategy map (descriptor 0x48CD58, handler 0x41B94A). Ported next from SPEC_STRATEGY_MAP.md.
+    /// Game state 4 (war prep 0x447F39) and the battle are not ported yet: the fight ends in a draw and the map resumes.
     /// </summary>
-    sealed class MapScene : FixedStepScene
+    sealed class WarPrepScene : FixedStepScene
     {
+        float _t;
         protected override void OnEnter() => FadeIn();
-        protected override void LogicTick() { }
-
+        protected override void LogicTick()
+        {
+            _t += Step;
+            if (_t > 1.5f)
+            {
+                Map.Encounters.A.Result = 0; Map.Encounters.B.Result = 0;
+                FadeOutThen(() => Root.Switch(new Map.MapScene()));
+            }
+        }
         protected override void Render()
         {
             G.Fb.Clear(0);
-            G.Text(20, 20, $"MAP  year {Session.Scenario?.Year}  timer {Session.Scenario?.YearTimer}", Gfx.White, Gfx.Grey);
+            G.Text(20, 20, "WAR PREP / BATTLE (not ported yet): draw", Gfx.White, Gfx.Grey);
         }
     }
 }

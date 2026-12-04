@@ -1,0 +1,263 @@
+using System.Collections.Generic;
+using Sango2.Data;
+using Sango2.Game.Engine;
+using Sango2.Game.Model;
+using Sango2.UI;
+using UnityEngine;
+
+namespace Sango2.Game.Map
+{
+    /// <summary>
+    /// Game state 1, the strategy map (descriptor 0x48CD58, handler 0x41B94A; SPEC_STRATEGY_MAP §3–§5).
+    /// </summary>
+    public sealed class MapScene : FixedStepScene
+    {
+        static bool _defsLoaded;
+        byte[] _mask;
+        Shp _map;
+        protected override bool OwnsTickOrder => true;
+
+        struct DrawItem { public Shp S; public int X, Y, Depth, Seq; public bool Mirror; }
+        readonly List<DrawItem> _draws = new List<DrawItem>();
+
+        static GameState St => Session.State;
+
+        protected override void OnEnter()
+        {
+            var d = Root.Data;
+            if (!_defsLoaded)
+            {
+                Objects.LoadDefs(SangoIni.Parse(d.Pak.Read("THINGS.INI")));   // 0x437ABD at MainLoop start
+                _defsLoaded = true;
+            }
+            Objects.Data = d;
+            MapWorld.RegisterHandlers();
+            MapWorld.GameEnd = 0; MapWorld.ExitReq = 0;
+            Gfx.PanelColour = 0x90; Gfx.PanelMode = 3;
+            // MapEnter 0x41AC66
+            G.LoadPanelTex("SHAPE\\MAP\\TEXTURE.TEX");
+            _map = G.Shape("MAP\\CHINAMAP");
+            _mask = d.Pak.Read("SHAPE\\MAP\\CHINAMAP1.MSK");
+            Encounters.BattlefieldAt = BattlefieldAt;
+            MapWorld.Message = (g, text) => Debug.Log("[Map] message: " + Big5.Show(text));
+            bool first = St.FirstPalace;
+            MapWorld.Enter(first);
+            if (Encounters.PendingReport)
+            {
+                MapWorld.Message(St.Player.Ruler, ExeStrings.BattleOver);
+                Encounters.ApplyPlayerResult();
+            }
+            if (first)
+            {
+                var r = St.Player.Ruler;
+                if (r?.City != null) { MapWorld.SelCity = r.City; MapWorld.CenterView(r.City.X, r.City.Y); }
+                else if (r?.Troop != null) { MapWorld.SelCity = null; MapWorld.SelTroop = r.Troop; MapWorld.CenterView(r.Troop.X, r.Troop.Y); }
+                St.FirstPalace = false;
+            }
+            // RunScript(0, 0x35): SmartScript VM not ported yet.
+            Objects.Touch = MapWorld.Touch;
+            FadeIn();
+            Root.Sound.PlayMusic(St.Player.Select);
+        }
+
+        public override void Exit()
+        {
+            MapWorld.Leave();
+            Objects.Touch = null;
+            base.Exit();
+        }
+
+        // ---- tick 0x41B94A msg 3 -------------------------------------------------------------------------------
+
+        protected override void LogicTick()
+        {
+            if (!Menus.Any && MapWorld.ExitReq == 0)
+            {
+                Encounters.Count = 0;
+                // 1 ScriptsTick: VM not ported
+                Objects.Broadcast(OM.Tick);
+                MapWorld.KingsAi();
+                MapWorld.CitiesTick();
+                MapWorld.TroopsAi(Menus.Frame);
+                MapWorld.GeneralsTick();
+                Input();
+                if (Menus.Any) { Encounters.Count = 0; ExitChecks(); return; }
+                Menus.Tick();
+                Encounters.Resolve();
+                MapWorld.TurnChecks();
+                if (Platform.DevCapture.Clicks.Length > 0 && Menus.Frame % 600 == 0) LogState();
+            }
+            else
+            {
+                Input();
+                Menus.Tick();
+            }
+            ExitChecks();
+        }
+
+        void LogState()
+        {
+            int moving = 0, withObj = 0;
+            var sb = new System.Text.StringBuilder();
+            foreach (var t in St.Sc.Troops)
+            {
+                if (t.Obj != null) withObj++;
+                if (t.Path != null) { moving++; if (moving <= 4) sb.Append($" [t{t.Slot} {t.X},{t.Y}->c{t.Dest?.Id}]"); }
+            }
+            Debug.Log($"[Map] tick={Menus.Frame} view={MapWorld.ViewX},{MapWorld.ViewY} troops={St.Sc.Troops.Count} objs={withObj} moving={moving} timer={St.Sc.YearTimer}{sb}");
+        }
+
+        void ExitChecks()
+        {
+            if (MapWorld.ExitReq != 0 && !MapWorld.MessagesBusy())
+            {
+                if (MapWorld.ExitReq == 1) FadeOutThen(() => Root.Switch(new PalaceScene()));
+                else if (MapWorld.ExitReq == 2) FadeOutThen(() => Root.Switch(new WarPrepScene()));
+            }
+            if (MapWorld.GameEnd != 0 && !MapWorld.MessagesBusy())
+            {
+                if (MapWorld.GameEnd == 2) MapWorld.GameEnd = 4;
+                else FadeOutThen(() => Root.Switch(new TitleScene()));   // states 5 (ending) / 6 (game over) not ported yet
+            }
+        }
+
+        void Input()
+        {
+            if (Menus.Any) DeliverInput();
+            else MapInput();
+        }
+
+        /// <summary>0x40DF78 map input: edge/key scrolling and clicks.</summary>
+        void MapInput()
+        {
+            var p = Root.Pointer;
+            int mx = p.Pos.x - Root.Display.CenterX, my = p.Pos.y;
+            bool shift = UnityEngine.Input.GetKey(KeyCode.LeftShift);
+            int step = shift || p.RightDown ? 32 : 16;
+            bool up = UnityEngine.Input.GetKey(KeyCode.UpArrow), down = UnityEngine.Input.GetKey(KeyCode.DownArrow);
+            bool left = UnityEngine.Input.GetKey(KeyCode.LeftArrow), right = UnityEngine.Input.GetKey(KeyCode.RightArrow);
+            bool edges = !Application.isMobilePlatform;   // touch screens scroll by dragging instead
+            if (p.Dragging)
+            {
+                MapWorld.SetView(MapWorld.ViewX - p.DragDelta.x, MapWorld.ViewY - p.DragDelta.y);
+                p.DragDelta = Vector2Int.zero;
+            }
+            if (!up && !(edges && my <= 7))
+            {
+                if (down || (edges && my >= MapWorld.ScreenH - 8)) { MapWorld.ViewY += step; if (MapWorld.ViewY + MapWorld.ScreenH > MapWorld.MapH) MapWorld.ViewY = MapWorld.MapH - MapWorld.ScreenH; }
+            }
+            else { MapWorld.ViewY -= step; if (MapWorld.ViewY < 0) MapWorld.ViewY = 0; }
+            if (!left && !(edges && mx <= 7))
+            {
+                if (right || (edges && mx >= MapWorld.ScreenW - 8)) { MapWorld.ViewX += step; if (MapWorld.ViewX + MapWorld.ScreenW > MapWorld.MapW) MapWorld.ViewX = MapWorld.MapW - MapWorld.ScreenW; }
+            }
+            else { MapWorld.ViewX -= step; if (MapWorld.ViewX < 0) MapWorld.ViewX = 0; }
+            bool click = p.Click || UnityEngine.Input.GetKeyDown(KeyCode.Space);
+            p.Click = false; p.RightDown = false;
+            if (!click) return;
+            int wx = mx + MapWorld.ViewX, wy = my + MapWorld.ViewY;
+            var city = CityAt(wx, wy);
+            // Menus opened from here (system menu 0x489CB0, city menu, army list) are ported with SPEC_COMMANDS.
+            Debug.Log($"[Map] click {wx},{wy} city={(city == null ? "-" : Big5.Show(city.Name))}");
+        }
+
+        /// <summary>0x4058B6 CityHitTest.</summary>
+        static City CityAt(int x, int y)
+        {
+            foreach (var c in St.Sc.Cities)
+                if (x >= c.X - 24 && x < c.X + 24 && y >= c.Y - 24 && y < c.Y + 16) return c.Flags == 1 ? null : c;
+            return null;
+        }
+
+        // ---- terrain mask 0x44FD1B / 0x40EA29 -----------------------------------------------------------------
+
+        int MaskPixel(int x, int y)
+        {
+            var m = _mask;
+            if (m == null || m.Length < 0x80) return -1;
+            int x0 = (short)(m[4] | m[5] << 8), y0 = (short)(m[6] | m[7] << 8), x1 = (short)(m[8] | m[9] << 8), y1 = (short)(m[10] | m[11] << 8);
+            int w = (ushort)(x1 - x0) + 1, h = (ushort)(y1 - y0) + 1;
+            if (x >= w || y >= h || x < 0 || y < 0) return -1;
+            int idx = y * w + x, p = 0x80, val = -1;
+            do
+            {
+                if (p >= m.Length) return -1;
+                int b = m[p++], len;
+                if ((b & 0xC0) == 0) { val = b; len = 1; }
+                else { len = b & 0x3F; val = p < m.Length ? m[p++] : 0; }
+                idx -= len;
+            } while (idx >= 0);
+            return val;
+        }
+
+        int BattlefieldAt(int x, int y, City city)
+        {
+            int v = MaskPixel(x / 2, y / 2);
+            if (v == 1 || v == 2)
+            {
+                if (city != null) v = SizeClass(city) - 1;
+                v = v < 1 ? 0 : v; if (v > 1) v = 2;
+            }
+            if (v == 0xFF || v < 0) v = 5;   // -1 (outside) is the original's 0xFFFFFFFF, rejected later by 0x446A90
+            return v;
+        }
+
+        static int SizeClass(City c) => c.Capacity < 6 ? 0 : c.Capacity < 9 ? 1 : c.Capacity < 13 ? 2 : 3;   // 0x4060F8
+
+        // ---- render msg 4 ---------------------------------------------------------------------------------------
+
+        static readonly int[] FlagDx = { 1, -12, -16, -20 }, FlagDy = { -5, -1, -2, -2 };
+
+        protected override void Render()
+        {
+            G.Fb.ResetClip();
+            G.Fb.Clear(0);
+            int vx = MapWorld.ViewX, vy = MapWorld.ViewY;
+            G.Draw(_map, -vx, -vy);
+            // DrawCities 0x40D97A: city at layer 0, the owner's banner frame at layer 1
+            var flags = new List<DrawItem>();
+            foreach (var c in St.Sc.Cities)
+            {
+                int cls = SizeClass(c);
+                G.Draw("MAP\\CITY0" + (cls + 1), c.X - vx, c.Y - vy);
+                var b = c.Owner?.Banner;
+                if (b != null) flags.Add(new DrawItem { S = b.Frame?.Shape(Root.Data), X = c.X + FlagDx[cls] - vx, Y = c.Y + FlagDy[cls] - vy });
+            }
+            foreach (var f in flags) G.Draw(f.S, f.X, f.Y);
+            // DrawObjects 0x40DBE0: msg 4, else default draw at depth = screen y
+            _draws.Clear();
+            int seq = 0;
+            MapWorld.DrawObject = (o, s, mirror) =>
+            {
+                int sx = (o.X >> 16) - vx, sy = (o.Y >> 16) - vy;
+                if (sx > -0x61 && sx < 0x2E1 && sy >= 0 && sy < 0x241)
+                    _draws.Add(new DrawItem { S = s, X = sx, Y = sy, Depth = sy, Mirror = mirror, Seq = seq++ });
+            };
+            foreach (var o in Objects.Snapshot())
+            {
+                if (!o.Live) continue;
+                if (o.Handler(o, OM.Draw, 0) != OM.Drawn)
+                {
+                    int sx = (o.X >> 16) - vx, sy = (o.Y >> 16) - vy;
+                    _draws.Add(new DrawItem { S = o.Frame?.Shape(Root.Data), X = sx, Y = sy, Depth = sy, Seq = seq++ });
+                }
+            }
+            _draws.Sort((a, b) => a.Depth != b.Depth ? a.Depth.CompareTo(b.Depth) : a.Seq.CompareTo(b.Seq));
+            foreach (var d in _draws) { if (d.Mirror) G.DrawMirror(d.S, d.X, d.Y); else G.Draw(d.S, d.X, d.Y); }
+            DrawDate();
+            Menus.Draw();
+        }
+
+        /// <summary>0x41B7F2 DrawDate.</summary>
+        void DrawDate()
+        {
+            if (Menus.Any) return;
+            G.Panel(6, 6, 0xAF, 0x20);
+            G.Draw("MENU\\D25", 2, 2);
+            int e = 3600 - St.Sc.YearTimer;
+            int month = e / 300 + 1; if (month < 1) month = 1; if (month > 12) month = 12;
+            int day = (e % 300) / 10 + 1;
+            G.Text(0x1E, 0x0E, Big5Printf.Format(ExeStrings.Date, St.Sc.Year, month, day), Gfx.White, Gfx.Grey);
+        }
+    }
+}

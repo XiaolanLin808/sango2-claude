@@ -27,6 +27,12 @@ namespace Sango2.UI
         /// <summary>DrawShape (0x46B890): the SHP hotspot is subtracted (SPEC_RENDER §2.2).</summary>
         public void Draw(Shp s, int x, int y) => s?.Blit(Fb, OriginX + x - s.HotX, y - s.HotY, false, Level);
 
+        /// <summary>
+        /// Scaled draw 0x46B910 with x scale -1 (SPEC_RENDER §3.5): mirrored about the hotspot, so a source pixel at
+        /// column c lands on x + HotX - c.
+        /// </summary>
+        public void DrawMirror(Shp s, int x, int y) => s?.Blit(Fb, OriginX + x + s.HotX - (s.Width - 1), y - s.HotY, true, Level);
+
         /// <summary>Brightness for subsequent draws (0x455E4A), 0..16.</summary>
         public int Level = 16;
 

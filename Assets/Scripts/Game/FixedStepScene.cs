@@ -25,6 +25,8 @@ namespace Sango2.Game
         }
 
         protected virtual void OnEnter() { }
+        /// <summary>When true the scene calls <see cref="DeliverInput"/> and <c>Menus.Tick</c> itself, in its own order.</summary>
+        protected virtual bool OwnsTickOrder => false;
         protected abstract void LogicTick();
         protected abstract void Render();
 
@@ -50,9 +52,13 @@ namespace Sango2.Game
             while (_acc >= Step && steps < 16)
             {
                 _acc -= Step; steps++;
-                DeliverInput();
-                LogicTick();
-                Menus.Tick();
+                if (OwnsTickOrder) LogicTick();
+                else
+                {
+                    DeliverInput();
+                    LogicTick();
+                    Menus.Tick();
+                }
                 Menus.Frame++;
                 if (_fadeOut) { _acc = 0; break; }
             }
@@ -68,7 +74,7 @@ namespace Sango2.Game
             else Root.Display.Brightness = 16;
         }
 
-        void DeliverInput()
+        protected void DeliverInput()
         {
             var p = Root.Pointer;
             var e = new InputEvent

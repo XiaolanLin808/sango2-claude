@@ -206,6 +206,7 @@ namespace Sango2.Game
     }
 
     /// <summary>The subset of sprintf the UI strings use: %d and %s (0x46E3B0). Width digits are not supported yet.</summary>
+    /// <summary>The C runtime's sprintf over Big5 bytes: %%, %d, %s, %c, %x with optional '-', '0' and width.</summary>
     public static class Big5Printf
     {
         public static byte[] Format(byte[] fmt, params object[] args)
@@ -216,15 +217,29 @@ namespace Sango2.Game
             {
                 byte b = fmt[i];
                 if (b >= 0x81 && i + 1 < fmt.Length) { o.Add(b); o.Add(fmt[++i]); continue; }   // Big5 lead + trail
-                if (b == (byte)'%' && i + 1 < fmt.Length && (fmt[i + 1] == (byte)'d' || fmt[i + 1] == (byte)'s'))
+                if (b != (byte)'%' || i + 1 >= fmt.Length) { o.Add(b); continue; }
+                int j = i + 1;
+                if (fmt[j] == (byte)'%') { o.Add(b); i = j; continue; }
+                bool left = false, zero = false; int width = 0;
+                while (j < fmt.Length && (fmt[j] == (byte)'-' || fmt[j] == (byte)'0')) { if (fmt[j] == (byte)'-') left = true; else zero = true; j++; }
+                while (j < fmt.Length && fmt[j] >= (byte)'0' && fmt[j] <= (byte)'9') width = width * 10 + fmt[j++] - '0';
+                if (j >= fmt.Length) { o.Add(b); continue; }
+                byte conv = fmt[j];
+                byte[] body;
+                var v = a < args.Length ? args[a] : null;
+                switch (conv)
                 {
-                    var v = a < args.Length ? args[a++] : null;
-                    if (v is byte[] bytes) o.AddRange(bytes);
-                    else o.AddRange(System.Text.Encoding.ASCII.GetBytes((v ?? 0).ToString()));
-                    i++;
-                    continue;
+                    case (byte)'d': a++; body = System.Text.Encoding.ASCII.GetBytes(System.Convert.ToInt32(v ?? 0).ToString()); break;
+                    case (byte)'x': a++; body = System.Text.Encoding.ASCII.GetBytes(System.Convert.ToInt32(v ?? 0).ToString("x")); break;
+                    case (byte)'c': a++; body = new[] { (byte)System.Convert.ToInt32(v ?? 0) }; break;
+                    case (byte)'s': a++; body = v is byte[] bb ? bb : System.Text.Encoding.ASCII.GetBytes(v?.ToString() ?? "(null)"); break;
+                    default: o.Add(b); continue;   // not a conversion: keep the '%' and go on (control codes like %K%)
                 }
-                o.Add(b);
+                int pad = width - body.Length;
+                if (pad > 0 && !left) for (int k = 0; k < pad; k++) o.Add(zero && conv != (byte)'s' ? (byte)'0' : (byte)' ');
+                o.AddRange(body);
+                if (pad > 0 && left) for (int k = 0; k < pad; k++) o.Add((byte)' ');
+                i = j;
             }
             return o.ToArray();
         }

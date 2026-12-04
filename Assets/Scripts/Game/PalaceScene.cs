@@ -75,7 +75,7 @@ namespace Sango2.Game
                 foreach (var k in sc.Kings) k.YearCounter = 0;
                 sc.YearTimer = 0xE10;
             }
-            FadeOutThen(() => Root.Switch(new MapScene()));
+            FadeOutThen(() => Root.Switch(new Map.MapScene()));
         }
 
         /// <summary>Overview panel 0x48A340 (handler 0x423BAA, item 0x423C46).</summary>
