@@ -58,6 +58,10 @@ namespace Sango2.Game.Battle
                 {
                     case Msg.Create: Flags |= 0x16; _fade = -1; return;
                     case Msg.Draw:
+                        // The original screen was the 640 panel; on a wider screen the battlefield drawn under the
+                        // intro would show beside it, so the strips outside the panel are blacked out.
+                        G.Fb.FillRect(0, 0, G.OriginX, 480, 0);
+                        G.Fb.FillRect(G.OriginX + 640, 0, G.Fb.Width - G.OriginX - 640, 480, 0);
                         if (_fade == -1)
                         {
                             G.DrawScaled("MENU\\WARPREP02", CurX, CurY, 0x20000, 0x20000);

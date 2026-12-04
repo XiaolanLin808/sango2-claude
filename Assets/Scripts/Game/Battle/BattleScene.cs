@@ -200,9 +200,13 @@ namespace Sango2.Game.Battle
             BattleView.DrawFloor(G.Fb, G.OriginX, level);                          // 0x46BE10
             int l = G.Level; G.Level = level;
             foreach (var s in new[] { _bg, _mg, _fg })
-                if (s != null) G.Draw(BattleView.Tinted(s), -BattleView.LayerOffset(s.Width), 0);
+                if (s != null) BattleView.DrawLayer(G.Fb, BattleView.Tinted(s), G.Level);
             G.Level = l;
             BattleView.DrawObjects(G.Fb, G.OriginX, Root.Data, fade);              // 0x4402D9
+            // Below the floor the original screen is all HUD; beside the 640 HUD on a wider screen nothing may show.
+            int hy = BattleView.ClipY1, hh = G.Fb.Height - hy;
+            G.Fb.FillRect(0, hy, G.OriginX, hh, 0);
+            G.Fb.FillRect(G.OriginX + 640, hy, G.Fb.Width - G.OriginX - 640, hh, 0);
             BattleHud.Draw(G, Menus.Frame);                                        // 0x441212
             Menus.Draw();
         }

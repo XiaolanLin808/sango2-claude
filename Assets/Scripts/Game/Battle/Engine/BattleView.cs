@@ -136,7 +136,7 @@ namespace Sango2.Game.Battle.Engine
             int X = 0x140, Y = Horizon, U = CamX, V = MaxDist - CamY, K = CamH, Hc = Focal;
             int umask = FloorW - 1, vmask = FloorHt - 1, w = FloorW;
             var px = fb.Pixels; int stride = fb.Width;
-            int cx0 = 0, cx1 = ViewW;
+            int cx0 = -originX, cx1 = fb.Width - originX;   // the full frame: wider screens show more ground
             int y1 = Math.Min(ClipY1, fb.Height);
             for (int y = Math.Max(Y, ClipY0); y < y1; y++)
             {
@@ -162,13 +162,25 @@ namespace Sango2.Game.Battle.Engine
             }
         }
 
-        /// <summary>The parallax offset of a background layer of width w (0x4419A0).</summary>
-        public static int LayerOffset(int w)
+        /// <summary>The parallax offset of a background layer of width w in a view of width view (0x4419A0 at 640).</summary>
+        public static int LayerOffset(int w, int view = ViewW)
         {
-            int off = (w - 640) * (CamX + 0x100) / 0x1BA0;
+            int off = (w - view) * (CamX + 0x100) / 0x1BA0;
             if (off < 1) off = 0;
-            if (off >= w - 640) off = w - 640;
+            if (off >= w - view) off = w - view;
             return off;
+        }
+
+        /// <summary>
+        /// Draws a background layer across the whole frame. At 640 this is the original 0x4419A0 placement; on a wider
+        /// screen a layer at least as wide as the frame scrolls over the full width, and a narrower one is stretched
+        /// horizontally just enough to fill it (it then stays put).
+        /// </summary>
+        public static void DrawLayer(FrameBuffer fb, Shp s, int level)
+        {
+            int W = fb.Width;
+            if (s.Width >= W) s.Blit(fb, -LayerOffset(s.Width, W) - s.HotX, -s.HotY, false, level);
+            else s.BlitScaled(fb, 0, 0, (int)(((long)W << 16) / s.Width) + 1, 0x10000, level);
         }
 
         /// <summary>0x43A562: world → screen with the per-depth tables; off-screen gives sx = sy = -0x100.</summary>
@@ -185,13 +197,13 @@ namespace Sango2.Game.Battle.Engine
         static readonly List<Item> _items = new List<Item>();
 
         static GameData _data;
-        static int _seq;
+        static int _seq, _extra;
 
         /// <summary>0x4402D9: every visible object, back to front by depth. Blend variants are Task 4.</summary>
         public static void DrawObjects(FrameBuffer fb, int originX, GameData data, int bgLevel)
         {
             _items.Clear();
-            _data = data; _seq = 0;
+            _data = data; _seq = 0; _extra = originX;
             foreach (var o in Objects.Snapshot())
             {
                 if (!o.Live || (o.Flags & 0x80) != 0) continue;
@@ -218,7 +230,7 @@ namespace Sango2.Game.Battle.Engine
         public static void Submit(Obj o, Shp shapeOverride, int z)
         {
             Project(o.X, o.Y, z, out int rx, out int ry, out int scale);
-            if (rx < -0x60 || rx > 0x2E0 || ry < 0 || ry > 0x2D0) return;
+            if (rx < -0x60 - _extra || rx > 0x2E0 + _extra || ry < 0 || ry > 0x2D0) return;   // widened by the side margins
             if ((o.Flags & OF.BigShape) != 0) o.ScaleX = o.ScaleY = 0xBD00;
             int sx = scale, sy = scale;
             if (o.ScaleX != 0x10000) sx = (int)((double)scale * o.ScaleX / 65536.0f);

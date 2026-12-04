@@ -90,6 +90,22 @@ namespace Sango2.Boot
             }
             catch (System.Exception e) { Debug.LogException(e); }
             Display.Present();
+            Perf();
+        }
+
+        // Frame-rate log: every 10 s, the average rate and the slowest frame, so a device log shows performance.
+        float _perfStart = -1, _perfWorst;
+        int _perfFrames;
+
+        void Perf()
+        {
+            float now = Time.realtimeSinceStartup, dt = Time.unscaledDeltaTime;
+            if (_perfStart < 0) { _perfStart = now; return; }
+            _perfFrames++;
+            if (dt > _perfWorst) _perfWorst = dt;
+            if (now - _perfStart < 10f) return;
+            Debug.Log($"[Sango2] perf: {Scene?.GetType().Name} {_perfFrames / (now - _perfStart):0.0} fps, slowest frame {_perfWorst * 1000:0} ms");
+            _perfStart = now; _perfFrames = 0; _perfWorst = 0;
         }
 
         GUIStyle _errStyle;

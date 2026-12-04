@@ -121,6 +121,18 @@ jobs:
           cp "$DATA/Documents/sango2.log" "$GITHUB_WORKSPACE/smoke/" || echo "no sango2.log written"
           xcrun simctl spawn "$DEV" log show --last 2m --predicate 'process == "Sango2"' --style compact > "$GITHUB_WORKSPACE/smoke/system.log" || true
           cat "$GITHUB_WORKSPACE/smoke/sango2.log" || true
+          # Play-through: relaunch with the dev recipe (title -> palace -> map -> war prep -> battle, taps relative
+          # to the centred 640 panel) and keep a screenshot of war prep and of the battle, plus the perf log lines.
+          xcrun simctl terminate "$DEV" "$BID" || true
+          xcrun simctl launch "$DEV" "$BID" -sango2-warprep -sango2-charge -sango2-panelclicks             -sango2-click "5:239,194;7.5:314,158;10:47,96;11.5:180,95;15:215,372;16.5:220,415;18:320,240;23:300,352;50:320,240"
+          sleep 21
+          xcrun simctl io "$DEV" screenshot "$GITHUB_WORKSPACE/smoke/warprep.png"
+          sleep 24
+          xcrun simctl io "$DEV" screenshot "$GITHUB_WORKSPACE/smoke/battle.png"
+          sleep 30
+          xcrun simctl io "$DEV" screenshot "$GITHUB_WORKSPACE/smoke/battle2.png"
+          cp "$DATA/Documents/sango2.log" "$GITHUB_WORKSPACE/smoke/playthrough.log" || echo "no playthrough log"
+          grep -E "dev args|scene ->|perf:" "$GITHUB_WORKSPACE/smoke/playthrough.log" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

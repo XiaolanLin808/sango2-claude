@@ -8,8 +8,9 @@ namespace Sango2.Platform
     /// <summary>
     /// Test-build helper: <c>-sango2-shot &lt;dir&gt; &lt;t1,t2,...&gt;</c> saves the presented back buffer as BMP
     /// at the given seconds, then quits after the last one. <c>-sango2-click &lt;t&gt;:&lt;x&gt;,&lt;y&gt;</c> (repeatable
-    /// via ';') injects a logical-coordinate click. Inactive unless the arguments are present
-    /// (iOS never passes them).
+    /// via ';') injects a logical-coordinate click; <c>-sango2-panelclicks</c> makes those coordinates relative to the
+    /// centred 640-wide panel, so one recipe works at any aspect. Inactive unless the arguments are present: a
+    /// player's launch never passes any; the CI simulator test passes them with <c>simctl launch</c>.
     /// </summary>
     public sealed class DevCapture : MonoBehaviour
     {
@@ -18,15 +19,17 @@ namespace Sango2.Platform
         public static bool WarPrep;
         /// <summary><c>-sango2-battletime N</c>: start battles with N ticks on the clock instead of 11880.</summary>
         public static int BattleTime;
+        public static bool PanelClicks;
         public static bool Charge;   // -sango2-charge: every battle group starts on order 1 (advance)
         public static (float t, int x, int y, bool right)[] Clicks = Array.Empty<(float, int, int, bool)>();
 
         public static void InstallIfRequested(GameObject host)
         {
-#if !UNITY_IOS || UNITY_EDITOR
             var args = Environment.GetCommandLineArgs();
+            if (Array.Exists(args, a => a.StartsWith("-sango2-"))) Debug.Log("[Sango2] dev args: " + string.Join(" ", args, 1, args.Length - 1));
             for (int i = 0; i < args.Length; i++) if (args[i] == "-sango2-warprep") WarPrep = true;
             for (int i = 0; i < args.Length; i++) if (args[i] == "-sango2-charge") Charge = true;
+            for (int i = 0; i < args.Length; i++) if (args[i] == "-sango2-panelclicks") PanelClicks = true;
             for (int i = 0; i + 1 < args.Length; i++) if (args[i] == "-sango2-battletime") int.TryParse(args[i + 1], out BattleTime);
             for (int i = 0; i + 1 < args.Length; i++)   // -sango2-cheat 0xNN: the original's debug flags 0x4A79C8
                 if (args[i] == "-sango2-cheat") Sango2.Game.Map.MapWorld.CheatFlags = Convert.ToInt32(args[i + 1], 16);
@@ -50,7 +53,6 @@ namespace Sango2.Platform
                     c._times = Array.ConvertAll(args[i + 2].Split(','), s => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture));
                 }
             }
-#endif
         }
 
         IEnumerator Start()
