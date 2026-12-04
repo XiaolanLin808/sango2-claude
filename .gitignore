@@ -26,16 +26,12 @@
 crashlytics-buildid.txt
 sysinfo.txt
 
-# Never commit game data: it is copyrighted and the player supplies their own copy.
-*.PAK
-*.pak
-*.SHP
-*.shp
-*.mp3
-*.MP3
+# The game data lives in /GameData (private repo; Sango2.PAK split in parts under GitHub's 100 MB limit).
+# Sango2Build stages it into Assets/StreamingAssets for iOS builds; the staged copy is never committed.
+/Assets/StreamingAssets/
+/Assets/StreamingAssets.meta
 *.SAV
 *.sav
-/GameData/
 
 # Unity license files
 *.ulf

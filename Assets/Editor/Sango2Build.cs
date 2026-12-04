@@ -89,9 +89,38 @@ public static class Sango2Build
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
     }
 
+    /// <summary>
+    /// Copies the game data from /GameData into Assets/StreamingAssets, so it ships inside the app (Data/Raw on iOS):
+    /// Sango2.PAK is rejoined from its parts and checked against its SHA-256, and the MP3 folder is copied.
+    /// The optional patches in /GameData/可选补丁 are kept in the repository but not bundled.
+    /// </summary>
+    public static void StageGameData()
+    {
+        const string src = "GameData", dst = "Assets/StreamingAssets";
+        var parts = Directory.Exists(src) ? Directory.GetFiles(src, "Sango2.PAK.part*").OrderBy(f => int.Parse(f.Substring(f.LastIndexOf("part") + 4))).ToArray() : new string[0];
+        if (parts.Length == 0) throw new Exception("GameData/Sango2.PAK.part* missing: the build would have no game data");
+        Directory.CreateDirectory(dst);
+        string pak = Path.Combine(dst, "Sango2.PAK");
+        using (var o = File.Create(pak))
+            foreach (var p in parts) using (var i = File.OpenRead(p)) i.CopyTo(o);
+        string want = File.ReadAllText(Path.Combine(src, "Sango2.PAK.sha256")).Split(' ')[0].Trim();
+        string got;
+        using (var sha = System.Security.Cryptography.SHA256.Create()) using (var f = File.OpenRead(pak))
+            got = BitConverter.ToString(sha.ComputeHash(f)).Replace("-", "").ToLowerInvariant();
+        if (got != want) throw new Exception($"Sango2.PAK checksum mismatch: {got} != {want}");
+        string mp3 = Path.Combine(dst, "MP3");
+        Directory.CreateDirectory(mp3);
+        int n = 0;
+        if (Directory.Exists(Path.Combine(src, "MP3")))
+            foreach (var f in Directory.GetFiles(Path.Combine(src, "MP3"), "*.mp3")) { File.Copy(f, Path.Combine(mp3, Path.GetFileName(f)), true); n++; }
+        Debug.Log($"[Sango2Build] staged game data: Sango2.PAK {new FileInfo(pak).Length / 1048576} MB (sha256 ok), {n} MP3 tracks");
+        AssetDatabase.Refresh();
+    }
+
     public static void ExportIos()
     {
         Configure();
+        StageGameData();
         // Options come as command-line arguments: game-ci runs Unity in Docker and does not forward arbitrary env vars.
         string build = Arg("-sango2BuildNumber") ?? Environment.GetEnvironmentVariable("IOS_BUILD_NUMBER");
         if (!string.IsNullOrEmpty(build) && int.TryParse(build, out _)) PlayerSettings.iOS.buildNumber = build;

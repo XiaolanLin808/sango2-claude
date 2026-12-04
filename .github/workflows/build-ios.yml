@@ -94,10 +94,10 @@ jobs:
             echo "## 三国群英传2 iOS (unsigned)"
             echo "IPA size: $(du -h sango2-unsigned.ipa | cut -f1)"
             echo
-            echo "Sideload with AltStore / SideStore / Sideloadly / TrollStore, then copy Sango2.PAK (and MP3/) into the app's folder in the Files app."
+            echo "Sideload with AltStore / SideStore / Sideloadly / TrollStore, the game data is included."
           } >> "$GITHUB_STEP_SUMMARY"
       # Smoke test: run the app in the iOS Simulator (landscape) and keep a screenshot plus the app's own
-      # log (Documents/sango2.log). No game data in CI (it is added locally by Tools/pack_ipa.py), so the expected screen is the one-line "data missing" message.
+      # log (Documents/sango2.log). The game data ships in the app, so the expected screen is the title (35 s in).
       - name: Simulator smoke test
         run: |
           set -euo pipefail
@@ -114,7 +114,7 @@ jobs:
           xcrun simctl bootstatus "$DEV" -b
           xcrun simctl install "$DEV" "$APP"
           xcrun simctl launch "$DEV" "$BID"
-          sleep 25
+          sleep 35
           mkdir -p "$GITHUB_WORKSPACE/smoke"
           xcrun simctl io "$DEV" screenshot "$GITHUB_WORKSPACE/smoke/simulator.png"
           DATA=$(xcrun simctl get_app_container "$DEV" "$BID" data)

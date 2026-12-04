@@ -3,8 +3,8 @@ using UnityEngine;
 namespace Sango2.Boot
 {
     /// <summary>
-    /// Only reached when a build has no game data (the IPA normally carries Sango2.PAK and MP3 in Data/Raw, added by
-    /// Tools/pack_ipa.py). Shows one line instead of a black screen.
+    /// Only reached when a build has no game data (the IPA normally carries Sango2.PAK and MP3 in Data/Raw, staged from
+    /// /GameData by Sango2Build). Shows one line instead of a black screen.
     /// </summary>
     public sealed class MissingDataScene : GameScene
     {
