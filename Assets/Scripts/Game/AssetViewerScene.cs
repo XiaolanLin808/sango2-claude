@@ -73,11 +73,4 @@ namespace Sango2.Game
             Root.Data.Font15.Draw(fb, System.Text.Encoding.ASCII.GetBytes($"screen {fb.Width}x{fb.Height}   tap: next/prev   long-press: next folder"), 8, fb.Height - 22, white);
         }
     }
-
-    /// <summary>Placeholder title until the original menu (state 0, handler 0x437DE7) is ported.</summary>
-    public sealed class TitleScene : GameScene
-    {
-        public override void Enter() => Root.Switch(new AssetViewerScene());
-        public override void Tick(float dt) { }
-    }
 }

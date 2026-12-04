@@ -94,9 +94,13 @@ namespace Sango2.Platform
             }
         }
 
+        /// <summary>Fade level 0 (black) .. 16 (full), like the original palette fades.</summary>
+        public int Brightness = 16;
+
         /// <summary>Uploads the framebuffer; call once per frame after drawing.</summary>
         public void Present()
         {
+            _mat.SetFloat("_Bright", Mathf.Clamp(Brightness, 0, 16) / 16f);
             _tex.SetPixelData(Frame.Pixels, 0);
             _tex.Apply(false, false);
         }

@@ -1,0 +1,227 @@
+using Sango2.UI;
+
+namespace Sango2.Game
+{
+    /// <summary>
+    /// Game state 0, the title (handler 0x437DE7). Sub-states (table 0x48E058):
+    ///   0 company logo (0x437BF0): MENU\COMPANY for 180 ticks, then fade;
+    ///   1 intro movie (0x437C78): MOVIE\START is a CD video, not in the PAK, so it is skipped;
+    ///   2 main menu (0x437CE6): MENU\TITLEBG with four buttons; 1800 idle ticks loop back to the logo.
+    /// </summary>
+    public sealed class TitleScene : FixedStepScene
+    {
+        int _sub, _timer;
+        MainMenu _main;
+
+        protected override void OnEnter()
+        {
+            Root.Sound.Play("SILENCE");
+            Root.Sound.StopMusic();
+            _main = new MainMenu(this);
+            _sub = 0; _timer = 0;
+            FadeIn();
+        }
+
+        protected override void LogicTick()
+        {
+            _timer++;
+            switch (_sub)
+            {
+                case 0:
+                    if (_timer > 180) { _sub = -1; FadeOutThen(() => StartMenu()); }
+                    break;
+                case 2:
+                    if (Menus.Current == _main)
+                    {
+                        if (_main.Selected != _lastSel) { _timer = 0; _lastSel = _main.Selected; }
+                        if (_timer > 1800) { _sub = -1; FadeOutThen(() => { Menus.CloseAll(); _sub = 0; _timer = 0; }); }
+                    }
+                    else _timer = 0;
+                    break;
+            }
+        }
+
+        int _lastSel = -1;
+
+        void StartMenu()
+        {
+            // Sub-state 1 would play MOVIE\START here.
+            _sub = 2; _timer = 0;
+            Root.Sound.PlayMusic(4);
+            Menus.Open(_main);
+        }
+
+        protected override void Render()
+        {
+            if (_sub == 0 || (_sub == -1 && !Menus.Any))
+            {
+                G.Background("MENU\\COMPANY");
+                return;
+            }
+            if (!Menus.Any) { G.Fb.Clear(0); return; }
+            Menus.Draw();
+        }
+
+        /// <summary>Main menu (descriptor 0x4899F8, handler 0x41E1EC).</summary>
+        sealed class MainMenu : Menu
+        {
+            readonly TitleScene _t;
+            public bool HideItems;   // DAT_004a6494: items are not drawn during transitions
+
+            public MainMenu(TitleScene t) : base(0, 0, 640, 480)
+            {
+                _t = t;
+                Add(new MainButton(0xB3, 0xB4, 0x7D, 0x1C, 1));
+                Add(new MainButton(0x15C, 0xB6, 0x7D, 0x1C, 2));
+                Add(new MainButton(0xB2, 0xD3, 0x80, 0x1D, 3));
+                Add(new MainButton(0x159, 0xD2, 0x80, 0x1E, 4));
+                InitialSelected = 0;
+            }
+
+            public override void Handle(int msg, MenuSystem ms)
+            {
+                switch (msg)
+                {
+                    case Msg.Create: HideItems = false; Flags |= 2; return;
+                    case Msg.Draw:
+                        _t.G.Background("MENU\\TITLEBG");
+                        _t.G.Text(600, 0x1D0, "V1.05", Gfx.White, Gfx.Grey, 4);
+                        return;
+                    case Msg.CloseRequest: Flags |= 8; return;     // the title menu is never closed by Esc
+                    case Msg.Cancel: return;
+                }
+                base.Handle(msg, ms);
+            }
+
+            internal TitleScene Title => _t;
+        }
+
+        /// <summary>Main menu buttons (0x41E2E9 / 0x41E42E / 0x41E4F3 / 0x41EE5E): MENU\MAIN0nA, B when highlighted.</summary>
+        sealed class MainButton : MenuItem
+        {
+            public MainButton(int x, int y, int w, int h, int n) : base(x, y, w, h, n) { }
+
+            public override void Handle(int msg, MenuSystem ms)
+            {
+                var menu = (MainMenu)Parent;
+                var t = menu.Title;
+                switch (msg)
+                {
+                    case Msg.Draw:
+                    {
+                        if (menu.HideItems) return;
+                        // Current menu: highlight follows the pointer; otherwise the remembered selection (0x41E07C / 0x41DFB8).
+                        bool hi = ms.Current == menu ? Contains(ms.Event.X, ms.Event.Y) || IsSelected : IsSelected;
+                        var r = ScreenRect;
+                        t.G.Draw($"MENU\\MAIN{Param:00}{(hi ? "B" : "A")}", r.X, r.Y);
+                        return;
+                    }
+                    case Msg.Activate:
+                        t.Root.Sound.Play("ACCEPT");
+                        switch (Param)
+                        {
+                            case 1:   // new game → scenario select (0x48E1C0), CD track 3
+                                t.FadeOutThen(() =>
+                                {
+                                    t.Root.Sound.PlayMusic(3);
+                                    ms.Close(menu);
+                                    ms.Open(new ScenarioMenu(t));
+                                    menu.HideItems = true;
+                                });
+                                return;
+                            case 2:   // load game (0x48AF38)
+                                ms.Open(new LoadMenu(t));
+                                return;
+                            case 3:   // settings (0x489B38)
+                                ms.Open(new SettingsMenu(t));
+                                return;
+                            case 4:   // quit (0x430621); iOS apps do not quit themselves
+#if !UNITY_IOS
+                                UnityEngine.Application.Quit();
+#endif
+                                return;
+                        }
+                        return;
+                }
+                base.Handle(msg, ms);
+            }
+        }
+
+        /// <summary>
+        /// Scenario select (descriptor 0x48E1C0 at 233,92 174×226, handler 0x437FC0): slides in from the right,
+        /// MENU\TITLEBG2 behind, MENU\C3_A frame, five scenario names (strings 0x48E068).
+        /// </summary>
+        sealed class ScenarioMenu : Menu
+        {
+            readonly TitleScene _t;
+            int _slide;   // remaining slide-in offset (0x427034: starts +400, -60 per tick)
+
+            // Big5: 黃 巾 之 亂 / 討 伐 董 卓 / 群 雄 割 據 / 赤 壁 之 戰 / 三 國 鼎 立
+            internal static readonly byte[][] Names =
+            {
+                new byte[] { 0xB6, 0xC0, 0x20, 0xA4, 0x79, 0x20, 0xA4, 0xA7, 0x20, 0xB6, 0xC3 },
+                new byte[] { 0xB0, 0x51, 0x20, 0xA5, 0xEF, 0x20, 0xB8, 0xB3, 0x20, 0xA8, 0xF4 },
+                new byte[] { 0xB8, 0x73, 0x20, 0xB6, 0xAF, 0x20, 0xB3, 0xCE, 0x20, 0xBE, 0xDA },
+                new byte[] { 0xA8, 0xAA, 0x20, 0xBE, 0xC0, 0x20, 0xA4, 0xA7, 0x20, 0xBE, 0xD4 },
+                new byte[] { 0xA4, 0x54, 0x20, 0xB0, 0xEA, 0x20, 0xB9, 0xA9, 0x20, 0xA5, 0xDF },
+            };
+
+            internal TitleScene Title => _t;
+
+            public ScenarioMenu(TitleScene t) : base(233, 92, 174, 226)
+            {
+                _t = t;
+                for (int i = 0; i < 5; i++) Add(new ScenarioItem(0x21, 0x38 + i * 0x24, 0x78, 0x1E, i));
+            }
+
+            public override void Handle(int msg, MenuSystem ms)
+            {
+                switch (msg)
+                {
+                    case Msg.Create: Flags |= 0x12; _slide = 400; CurX = X + _slide; return;
+                    case Msg.Tick:
+                        if (_slide > 0) { _slide = System.Math.Max(0, _slide - 60); CurX = X + _slide; }
+                        return;
+                    case Msg.Draw:
+                        _t.G.Background("MENU\\TITLEBG2");
+                        _t.G.Dim(CurX + 0x1C, CurY + 4, 0x78, 0x20);
+                        _t.G.Dim(CurX + 4, CurY + 0x30, 0xA6, 0xAE);
+                        _t.G.Draw("MENU\\C3_A", CurX, CurY);
+                        return;
+                    case Msg.Cancel:
+                        // Back to the title menu (0x437FC0 msg 0x80000).
+                        _t.FadeOutThen(() => { ms.Close(this); _t._main.HideItems = false; ms.Open(_t._main); _t.Root.Sound.PlayMusic(4); });
+                        return;
+                }
+                base.Handle(msg, ms);
+            }
+        }
+
+        /// <summary>Scenario name button (0x437EDA): white/grey, highlighted 0xF904/0x8082; selects TIMESn.INI.</summary>
+        sealed class ScenarioItem : MenuItem
+        {
+            public ScenarioItem(int x, int y, int w, int h, int n) : base(x, y, w, h, n) { }
+
+            public override void Handle(int msg, MenuSystem ms)
+            {
+                var t = ((ScenarioMenu)Parent).Title;
+                switch (msg)
+                {
+                    case Msg.Draw:
+                    {
+                        var r = ScreenRect;
+                        bool hi = IsSelected;
+                        t.G.Text(r.X, r.Y, ScenarioMenu.Names[Param], hi ? Gfx.Highlight : Gfx.White, hi ? Gfx.HighlightShadow : Gfx.Grey);
+                        return;
+                    }
+                    case Msg.Activate:
+                        t.Root.Sound.Play("ACCEPT");
+                        t.Root.Switch(new KingSelectScene(Param + 1));
+                        return;
+                }
+                base.Handle(msg, ms);
+            }
+        }
+
+    }
+}

@@ -28,6 +28,7 @@ namespace Sango2.Boot
         public GameData Data { get; private set; }
         public Sango2.Audio.SoundSystem Sound { get; private set; }
         public GameScene Scene { get; private set; }
+        public Sango2.UI.MenuSystem Menus { get; } = new Sango2.UI.MenuSystem();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -71,6 +72,7 @@ namespace Sango2.Boot
 
         public void Switch(GameScene next)
         {
+            Menus.CloseAll();
             Debug.Log("[Sango2] scene -> " + next.GetType().Name);
             Scene?.Exit();
             Scene = next;
