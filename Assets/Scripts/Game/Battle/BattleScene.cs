@@ -1,41 +1,207 @@
+using Sango2.Data;
+using Sango2.Game.Battle.Engine;
+using Sango2.Game.Engine;
+using Sango2.Game.Map;
 using Sango2.Game.Model;
 using Sango2.UI;
+using UnityEngine;
+using Grid = Sango2.Game.Battle.Engine.Grid;
 
 namespace Sango2.Game.Battle
 {
     /// <summary>
-    /// Game state 2, the battle (0x48CD60). PLACEHOLDER until SPEC_BATTLE is ported: it only writes the result code
-    /// (0x4B4C34) and the timer the war-prep side reads, then returns to war prep, which applies the duel (0x447424).
-    /// It must not touch slots, exp or records itself.
+    /// Game state 2, the battle (descriptor 0x48CD60, handler 0x444459; SPEC_BATTLE Part 1 S1). War prep has
+    /// already run BattleBegin's WarPrep half (<see cref="War.BattleStart"/>) and chosen the field files.
     /// </summary>
     public sealed class BattleScene : FixedStepScene
     {
-        float _t;
-        bool _done;
+        static bool _defsLoaded;
+        Shp _bg, _mg, _fg;
+        protected override bool OwnsTickOrder => true;
 
-        protected override void OnEnter() => FadeIn();
+        /// <summary>Hook for the per-tick battle AI 0x444385 (Task 6).</summary>
+        public static System.Action AiTick = () => { };
+
+        // ---- msg 1 enter ---------------------------------------------------------------------------------------
+
+        protected override void OnEnter()
+        {
+            var d = Root.Data;
+            if (!_defsLoaded)
+            {
+                Objects.LoadDefs(SangoIni.Parse(d.Pak.Read("THINGS.INI")));
+                _defsLoaded = true;
+            }
+            Objects.Data = d;
+            Objects.FreeAll();                                       // [I] nothing of the previous state survives
+            Battlefield.FrameCounter = () => Menus.Frame;            // 0x4A79C4
+            Script.Natives.Ensure(d, Root.Sound.Play);
+            Script.Natives.Battle = new BattleNatives();
+            BattleNatives.OpenCommandMenu = () => Debug.Log("[Battle] command menu not ported yet");
+            Messages.AutoDemoFlags = MapWorld.CheatFlags & 0x100;
+            BattleState.Cheat = MapWorld.CheatFlags;
+            BattleState.Begin();
+            Gfx.PanelColour = 0x8F; Gfx.PanelMode = 1;               // 0x48CD2C = 0x8F, 0x4A648C = 1
+            BattleState.Enter();
+            if (Platform.DevCapture.BattleTime > 0) BattleState.TimeLeft = Platform.DevCapture.BattleTime;
+            Init();
+            Battlefield.RunScript(null, 0x37, 0);                    // EnterBattle
+            FadeIn();                                                // 0x46B580
+        }
+
+        /// <summary>0x443B84 BattleInit.</summary>
+        void Init()
+        {
+            var d = Root.Data;
+            if (!BattleView.LoadFloor(BattleState.FloorFile != null ? d.Pak.Read(BattleState.FloorFile) : null))
+                Debug.LogError("讀取地板圖檔錯誤!! " + BattleState.FloorFile);    // fatal in the original
+            _bg = G.Shape(BattleState.BgFile); _mg = G.Shape(BattleState.MgFile); _fg = G.Shape(BattleState.FgFile);
+            BattleView.Horizon = 8; BattleView.CamH = 0xEE; BattleView.Focal = 0x26C;
+            BattleView.Setup();
+            BattleView.CamX = 4000; BattleView.CamY = 0x153;
+            BattleView.Setup();
+            BattleState.SetupSides(Session.State?.Player?.Ruler);
+            Script.Vm.G[2] = Script.Val.Int(Objects.IdOf(Battlefield.Side0.Obj));   // 0x4A6880
+            Script.Vm.G[3] = Script.Val.Int(Objects.IdOf(Battlefield.Side1.Obj));   // 0x4A6884
+            Battlefield.RunScript(null, 0x32, BattleState.BattleIdx);              // LoadingBattleMap
+            Script.Vm.G[7] = Script.Val.Ref(Battlefield.Side0.Gen);                // 0x4A6894
+            Script.Vm.G[8] = Script.Val.Ref(Battlefield.Side1.Gen);                // 0x4A6898
+            BattleIntro.Open(G, Menus, t => Root.Sound.PlayMusic(t));
+        }
+
+        // ---- msg 3 tick ----------------------------------------------------------------------------------------
 
         protected override void LogicTick()
         {
-            _t += Step;
-            if (_done || _t < 1.5f) return;
-            _done = true;
-            var a = War.Fighter[0]; var b = War.Fighter[1];
-            int pa = a.Str + a.Infantry + 2 * a.Cavalry + a.HP / 4, pb = b.Str + b.Infantry + 2 * b.Cavalry + b.HP / 4;
-            War.ResultCode = pa * 5 > pb * 6 ? 8 : pa >= pb ? 2 : pb * 5 > pa * 6 ? 4 : 1;   // E captured / E routed / P captured / P routed
-            if (Platform.DevCapture.WarPrep) War.ResultCode = 8;   // dev: exercise the capture UI
-            War.BattleTimer = -1;
-            FadeOutThen(() => Root.Switch(new WarPrepScene()));
+            if (!Menus.Any)
+            {
+                bool skip = (BattleState.InputBits & 2) != 0 && (Menus.Frame & 1) != 0;
+                if (!skip)
+                {
+                    if (BattleState.Scripted == 1)
+                    {
+                        Script.Vm.Tick();                                // 0x41F77F
+                        Input();                                         // 0x4426D5
+                        Menus.Tick();                                    // 0x41C24E
+                    }
+                    else
+                    {
+                        Objects.Broadcast(OM.Tick);                      // 0x4226AB(2)
+                        Script.Vm.Tick();
+                        Input();
+                        Menus.Tick();
+                        AiTick();                                        // 0x444385
+                        BattleState.EndTick();                           // 0x44411B
+                    }
+                }
+            }
+            else
+            {
+                Input();
+                Menus.Tick();
+            }
+            Messages.Drain();
+            if (BattleState.Leave == 1 && !_leaving)                    // → state 4 (0x48CD68)
+            {
+                _leaving = true;
+                BattleState.HandBack();
+                FadeOutThen(() => Root.Switch(new WarPrepScene()));
+            }
+            Battlefield.FirstTick = 0;
         }
+
+        bool _leaving;
+
+        /// <summary>0x4426D5: a menu takes the input, otherwise the battle input 0x441E61.</summary>
+        void Input()
+        {
+            if (Menus.Any) { DeliverInput(); return; }
+            BattleInput();
+        }
+
+        /// <summary>0x441E61: clicks on the minimap and faces, the command menu, and edge/key scrolling (S4.3).</summary>
+        void BattleInput()
+        {
+            var p = Root.Pointer;
+            int mx = p.Pos.x - Root.Display.CenterX, my = p.Pos.y;
+            bool click = p.Click, right = p.RightDown;
+            p.Click = false; p.RightDown = false;
+            if (Battlefield.ScriptBusy == 1 || Battlefield.FirstTick == 1 || (BattleState.InputBits & 1) != 0) return;
+            bool up = UnityEngine.Input.GetKey(KeyCode.UpArrow), down = UnityEngine.Input.GetKey(KeyCode.DownArrow);
+            bool left = UnityEngine.Input.GetKey(KeyCode.LeftArrow), rightKey = UnityEngine.Input.GetKey(KeyCode.RightArrow);
+            bool fast = UnityEngine.Input.GetKey(KeyCode.LeftShift) || right;
+            int step = fast ? 16 : 8;
+            if (!right)
+            {
+                if (p.LeftHeld || click)
+                {
+                    if (mx >= 0xF9 && mx <= 0x186 && my >= 0x1B9 && my <= 0x1D4)
+                    {
+                        Grid.CellToPixel((mx - 0xF9) / 2, (0x1D5 - my) / 2 - 2, out BattleView.CamX, out BattleView.CamY);
+                        BattleView.Clamp();
+                    }
+                    else if (my >= 0x160 && my <= 0x1D7)
+                    {
+                        if (mx >= 7 && mx <= 0x6A) CenterOn(Battlefield.Side1.Obj);
+                        else if (mx >= 0x215 && mx <= 0x278) CenterOn(Battlefield.Side0.Obj);
+                        else if (click) BattleNatives.OpenCommandMenu();
+                    }
+                    else if (click) BattleNatives.OpenCommandMenu();
+                }
+            }
+            else if (mx > 7 && mx < 0x6B && my > 0x15F && my < 0x1D8)
+                Debug.Log("[Battle] general info screen not ported yet");          // 0x48A888 (Task 7)
+            bool edges = !Application.isMobilePlatform && Platform.DevCapture.Clicks.Length == 0;   // touch drags instead
+            if (p.Dragging)
+            {
+                BattleView.CamX -= p.DragDelta.x; BattleView.CamY += p.DragDelta.y;
+                p.DragDelta = Vector2Int.zero;
+                BattleView.Clamp();
+            }
+            if (!up && !(edges && my <= 7))
+            {
+                if (down || (edges && my >= 480 - 8)) { BattleView.CamY -= step; BattleView.Clamp(); }
+            }
+            else { BattleView.CamY += step; BattleView.Clamp(); }
+            if (!left && !(edges && mx <= 7))
+            {
+                if (rightKey || (edges && mx >= 640 - 8)) { BattleView.CamX += step; BattleView.Clamp(); }
+            }
+            else { BattleView.CamX -= step; BattleView.Clamp(); }
+        }
+
+        static void CenterOn(Obj o)
+        {
+            if (o == null) return;
+            BattleView.CamX = o.X >> 16; BattleView.CamY = (o.Y >> 16) - 0x90;
+            BattleView.Clamp();
+        }
+
+        // ---- msg 4 render --------------------------------------------------------------------------------------
 
         protected override void Render()
         {
             G.Fb.Clear(0);
-            G.Text(20, 20, "BATTLE (not ported yet)", Gfx.White, Gfx.Grey);
-            if (War.Fighter[0] != null) G.Text(20, 50, War.Fighter[0].Name, Gfx.White, Gfx.Grey);
-            if (War.Fighter[1] != null) G.Text(20, 80, War.Fighter[1].Name, Gfx.White, Gfx.Grey);
-            G.Text(20, 110, War.TacticText[0], Gfx.White, Gfx.Grey);
-            G.Text(20, 140, War.TacticText[1], Gfx.White, Gfx.Grey);
+            int fade = Script.Natives.Brightness;
+            int level = fade != 16 ? fade & 0xF : 16;
+            BattleView.DrawFloor(G.Fb, G.OriginX, level);                          // 0x46BE10
+            int l = G.Level; G.Level = level;
+            foreach (var s in new[] { _bg, _mg, _fg })
+                if (s != null) G.Draw(s, -BattleView.LayerOffset(s.Width), 0);
+            G.Level = l;
+            BattleView.DrawObjects(G.Fb, G.OriginX, Root.Data, fade);              // 0x4402D9
+            Menus.Draw();
+        }
+
+        // ---- msg 2 exit ----------------------------------------------------------------------------------------
+
+        public override void Exit()
+        {
+            Objects.FreeAll();                                       // 0x443C57 BattleFree [I] 0x421A54
+            Script.Vm.KillAll();                                     // 0x41F8BE
+            Script.Natives.Battle = null;
+            Script.Natives.Brightness = 16;
+            base.Exit();
         }
     }
 }

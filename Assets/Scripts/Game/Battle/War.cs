@@ -34,6 +34,7 @@ namespace Sango2.Game.Battle
 
         // Battle hand-off globals (0x43A1C4).
         public static readonly int[] Form = new int[2];                      // 0x4A6674 / 0x4A6678
+        public static readonly int[] BaseForm = new int[2];                  // 0x4B4C2C / 0x4A8A30 (before the variant offset)
         public static readonly General[] Fighter = new General[2];           // 0x4A664C / 0x4A6650
         public static readonly Slot[] FighterSlot = new Slot[2];             // 0x4A6654 / 0x4A6658
         public static readonly BattleSideState[] S = { new BattleSideState(), new BattleSideState() };
@@ -49,8 +50,12 @@ namespace Sango2.Game.Battle
         public static Action<int, int> RunScript = (id, arg) => Script.Vm.Run(0, id, arg);    // 0x41F740
 
         /// <summary>0x446A90: a new war is starting (map side).</summary>
+        /// <summary>0x446A90: the battlefield files, then phase 2.</summary>
         public static void Begin()
         {
+            var data = Session.Data;
+            Engine.BattleState.ChooseField(Db, Encounters.Battlefield,
+                n => data == null || data.Pak.Contains(n.StartsWith("SHAPE\\", StringComparison.OrdinalIgnoreCase) ? n : "SHAPE\\" + n));
             DuelP = DuelE = null;
             Phase = 2;
         }
@@ -368,6 +373,7 @@ namespace Sango2.Game.Battle
         {
             ResultCode = 0;
             Form[0] = a.Array; Form[1] = b.Array;
+            BaseForm[0] = a.Array; BaseForm[1] = b.Array;
             FighterSlot[0] = a; Fighter[0] = a.Gen; Snapshot(a);
             FighterSlot[1] = b; Fighter[1] = b.Gen; Snapshot(b);
             S[0].Reset(); S[1].Reset();

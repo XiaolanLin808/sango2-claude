@@ -21,6 +21,8 @@ namespace Sango2.Game.Battle.Engine
         public static int ScriptBusy;
         /// <summary>g_firstTick 0x4A6664 (1 = a battle script was just launched / first tick).</summary>
         public static int FirstTick;
+        /// <summary>0x4B4C3C: the amount carried by message 0x1000E.</summary>
+        public static int DamageAmount;
 
         /// <summary>0x41F740 for battle scripts; the scene binds it to the VM (owner = obj handle).</summary>
         public static Action<Obj, int, int> RunScript = (o, id, arg) => Script.Vm.Run(Objects.IdOf(o), id, arg);
@@ -225,6 +227,14 @@ namespace Sango2.Game.Battle.Engine
 
         /// <summary>0x42249B.</summary>
         public static void SetVel(Obj o, int vx, int vy, int vz) { o.Vx = vx; o.Vy = vy; o.Vz = vz; }
+
+        /// <summary>0x4224C1 SetVelPolar: angle on the 256-unit circle in 16.16, speed in pixels per tick.</summary>
+        public static void SetVelPolar(Obj o, int ang, int speed, int vz)
+        {
+            if (o == null) return;
+            double a = ang * 3.1415926 / 8388608.0;
+            o.Vx = (int)(Math.Cos(a) * speed * 65536.0); o.Vy = (int)(Math.Sin(a) * speed * 65536.0); o.Vz = vz << 16;
+        }
 
         static void Face(Unit u, int cx)
         {
