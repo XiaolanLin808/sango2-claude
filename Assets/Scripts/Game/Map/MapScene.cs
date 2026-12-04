@@ -183,6 +183,33 @@ namespace Sango2.Game.Map
         }
 
         SystemMenu _system;
+        DestinationPrompt _prompt;
+
+        /// <summary>
+        /// 0x40E2C9 target pick for the selected troop: edge/key scrolling (step 32 only with Shift); Esc or right
+        /// click cancels; Space or a left click on a clickable city orders the troop there. Returns true when done.
+        /// </summary>
+        bool PickTarget(UI.InputEvent e, bool mouse)
+        {
+            if (e.Escape || e.RightClick) return true;
+            int mx = e.X, my = e.Y;
+            if (mouse)
+            {
+                int step = UnityEngine.Input.GetKey(KeyCode.LeftShift) ? 32 : 16;
+                bool edges = !Application.isMobilePlatform;
+                var p = Root.Pointer;
+                if (p.Dragging) { MapWorld.SetView(MapWorld.ViewX - p.DragDelta.x, MapWorld.ViewY - p.DragDelta.y); p.DragDelta = Vector2Int.zero; }
+                if (UnityEngine.Input.GetKey(KeyCode.UpArrow) || (edges && my <= 7)) { MapWorld.ViewY -= step; if (MapWorld.ViewY < 0) MapWorld.ViewY = 0; }
+                else if (UnityEngine.Input.GetKey(KeyCode.DownArrow) || (edges && my >= MapWorld.ScreenH - 8)) { MapWorld.ViewY += step; if (MapWorld.ViewY + MapWorld.ScreenH > MapWorld.MapH) MapWorld.ViewY = MapWorld.MapH - MapWorld.ScreenH; }
+                if (UnityEngine.Input.GetKey(KeyCode.LeftArrow) || (edges && mx <= 7)) { MapWorld.ViewX -= step; if (MapWorld.ViewX < 0) MapWorld.ViewX = 0; }
+                else if (UnityEngine.Input.GetKey(KeyCode.RightArrow) || (edges && mx >= MapWorld.ScreenW - 8)) { MapWorld.ViewX += step; if (MapWorld.ViewX + MapWorld.ScreenW > MapWorld.MapW) MapWorld.ViewX = MapWorld.MapW - MapWorld.ScreenW; }
+            }
+            if (!(e.Space || e.LeftClick)) return false;
+            var c = CityAt(mx + MapWorld.ViewX, my + MapWorld.ViewY);
+            if (c == null || MapWorld.SelTroop == null) return false;
+            MapWorld.Order(MapWorld.SelTroop, c);
+            return true;
+        }
         CityPanel _cityPanel;
         CityMenu _cityMenu;
 
@@ -191,7 +218,12 @@ namespace Sango2.Game.Map
         {
             if (sound) Root.Sound.Play("ACCEPT");
             _cityPanel = _cityPanel ?? new CityPanel(G);
-            _cityMenu = _cityMenu ?? new CityMenu(G, _cityPanel, n => Root.Sound.Play(n));
+            if (_cityMenu == null)
+            {
+                _cityMenu = new CityMenu(G, _cityPanel, n => Root.Sound.Play(n));
+                _prompt = new DestinationPrompt(G, PickTarget);
+                _cityMenu.Dispatch = new Dispatch(G, n => Root.Sound.Play(n), _cityPanel, _cityMenu, () => _prompt);
+            }
             Menus.Open(_cityPanel);
             Menus.Open(_cityMenu);
         }

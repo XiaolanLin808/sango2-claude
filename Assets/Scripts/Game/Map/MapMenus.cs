@@ -121,10 +121,13 @@ namespace Sango2.Game.Map
         readonly CityPanel _panel;
         readonly System.Action<string> _sound;
         AutonomyMenu _autonomy;
+        AppointMenu _appointGov, _appointStrat;
 
         static City C => MapWorld.SelCity;
         static King Player => Session.State.Player;
         static bool Dbg => (MapWorld.CheatFlags & 1) != 0;
+
+        public Dispatch Dispatch;
 
         public CityMenu(Gfx g, CityPanel panel, System.Action<string> sound) : base(167, 24, 112, 207)
         {
@@ -150,6 +153,7 @@ namespace Sango2.Game.Map
 
         void Activate(int k, MenuSystem ms)
         {
+            if (k == 0) { Dispatch.Open(ms); return; }
             _sound("ACCEPT");
             if (k == 5)
             {
@@ -157,7 +161,15 @@ namespace Sango2.Game.Map
                 ms.Open(_autonomy);
                 return;
             }
-            // 出征 (B1) / 徵兵 (B2) / 任命太守 / 任命軍師 / 武將資料 (A.14..A.16): being ported.
+            if (k == 2 || k == 3)
+            {
+                var m = k == 2 ? (_appointGov = _appointGov ?? new AppointMenu(_g, _sound, true, this, _panel))
+                               : (_appointStrat = _appointStrat ?? new AppointMenu(_g, _sound, false, this, _panel));
+                ms.Open(m);
+                ms.Broadcast(_panel, Msg.SlideAway); ms.Broadcast(this, Msg.SlideAway);   // 0x40E578
+                return;
+            }
+            // 徵兵 (B2) / 武將資料 (A.14, E): being ported.
             UnityEngine.Debug.Log("[Map] city command not ported yet: " + k);
         }
 
@@ -219,6 +231,38 @@ namespace Sango2.Game.Map
                 case Msg.CloseRequest: CloseWithSlide(-4, 0, -0x28, 0); return;
             }
             base.Handle(msg, ms);
+        }
+    }
+
+    /// <summary>任命太守 0x487838 (0x4151CE) / 任命軍師 0x487898 (0x41546B); commit A.8.</summary>
+    sealed class AppointMenu : PickerMenu
+    {
+        readonly System.Action<string> _sound;
+        readonly bool _governor;
+        readonly Menu _city, _panel;
+
+        public AppointMenu(Gfx g, System.Action<string> sound, bool governor, Menu city, Menu panel)
+            : base(g, governor ? "MENU\\D3_3" : "MENU\\D3_7")
+        { _sound = sound; _governor = governor; _city = city; _panel = panel; }
+
+        protected override System.Collections.Generic.List<General> Build() => MapWorld.CityGenList(MapWorld.SelCity, 1, 1);
+
+        protected override void Commit(MenuSystem ms, General g)
+        {
+            _sound("ACCEPT");
+            var c = MapWorld.SelCity;
+            if (_governor) MapWorld.SetGovernor(c, g); else c.Strategist = g;
+            var text = Big5Printf.Format(_governor ? ExeStrings.AppointGovernor : ExeStrings.AppointStrategist, g.Name, c.Name);
+            var face = c.Owner?.Ruler?.Face;
+            Messages.Show(0, face == null ? null : G.Shape(face), text);
+            ms.Broadcast(this, Msg.CloseRequest);
+            ms.Broadcast(_panel, Msg.SlideBack); ms.Broadcast(_city, Msg.SlideBack);   // 0x40E546
+        }
+
+        protected override void Cancelled(MenuSystem ms)
+        {
+            ms.Broadcast(_panel, Msg.SlideBack); ms.Broadcast(_city, Msg.SlideBack);
+            ms.Broadcast(this, Msg.CloseRequest);
         }
     }
 }

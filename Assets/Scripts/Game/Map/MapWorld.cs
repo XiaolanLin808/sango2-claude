@@ -222,6 +222,7 @@ namespace Sango2.Game.Map
             var l = new List<General>();
             foreach (var g in c.Members) if (g.Status == mode) l.Add(g);
             if (sort == 2) Lists.Bubble(l, (a, b) => a.Exp < b.Exp);
+            else if (sort == 1) Lists.Bubble(l, (a, b) => Lists.StrCmpI(a.Name, b.Name) > 0);   // 0x407E12
             Lists.RulerFirst(l, c.Governor);
             return l;
         }

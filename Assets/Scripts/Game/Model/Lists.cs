@@ -20,7 +20,7 @@ namespace Sango2.Game.Model
                 case 2: Bubble(l, (a, b) => a.Exp < b.Exp); break;   // 0x407EC9
                 case 3: Bubble(l, (a, b) => a.Str < b.Str); break;   // 0x407F7A
                 case 4: Bubble(l, (a, b) => a.Int < b.Int); break;   // 0x40802F
-                case 1: throw new System.NotImplementedException("name sort 0x407E12");
+                case 1: Bubble(l, (a, b) => StrCmpI(a.Name, b.Name) > 0); break;   // 0x407E12
             }
             RulerFirst(l, k.Ruler);
             return l;
@@ -40,6 +40,20 @@ namespace Sango2.Game.Model
                            ((g.Level > 9 && g.Skills[1] == 0) || (g.Level > 0x13 && g.Skills[2] == 0) || (g.Level > 0x27 && g.Skills[3] == 0));
             }
             return false;
+        }
+
+        /// <summary>MSVC _strcmpi on Big5 bytes: ASCII letters folded to lower case, unsigned byte compare.</summary>
+        public static int StrCmpI(byte[] a, byte[] b)
+        {
+            a = a ?? System.Array.Empty<byte>(); b = b ?? System.Array.Empty<byte>();
+            for (int i = 0; ; i++)
+            {
+                int x = i < a.Length ? a[i] : 0, y = i < b.Length ? b[i] : 0;
+                if (x >= 'A' && x <= 'Z') x += 32;
+                if (y >= 'A' && y <= 'Z') y += 32;
+                if (x != y) return x - y;
+                if (x == 0) return 0;
+            }
         }
 
         /// <summary>The original's bubble sort: swap neighbours while <paramref name="swap"/>(a, b), stop after a clean pass.</summary>
