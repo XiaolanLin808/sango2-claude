@@ -22,6 +22,7 @@ namespace Sango2.Game
         {
             G = new Gfx(Root);
             Messages.G = G; Messages.Menus = Menus; Messages.Reset();
+            Messages.AutoDemoFlags = Map.MapWorld.CheatFlags & 0x100;   // 0x4A79C8 is global in the original
             OnEnter();
         }
 
