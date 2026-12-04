@@ -137,9 +137,13 @@ namespace Sango2.Game.Battle.Engine
             int umask = FloorW - 1, vmask = FloorHt - 1, w = FloorW;
             var px = fb.Pixels; int stride = fb.Width;
             int cx0 = -originX, cx1 = fb.Width - originX;   // the full frame: wider screens show more ground
-            int y1 = Math.Min(ClipY1, fb.Height);
+            // Below ClipY1 the original screen is all HUD; on a wider screen the ground continues to the bottom
+            // beside the 640 HUD, so those rows draw only the side strips.
+            int y1 = fb.Height;
             for (int y = Math.Max(Y, ClipY0); y < y1; y++)
             {
+                bool sidesOnly = y >= ClipY1;
+                if (sidesOnly && originX <= 0) break;
                 int d = y - Y; if (d == 0) d = 1;
                 int step = (K << 16) / d;
                 int v = (V - (int)(((long)(step - 0x10000) * ((long)Hc << 16)) >> 32)) & vmask;
@@ -152,7 +156,7 @@ namespace Sango2.Game.Battle.Engine
                 for (int x = cx0; x < cx1; x++)
                 {
                     int sx = originX + x;
-                    if (sx >= 0 && sx < stride)
+                    if (sx >= 0 && sx < stride && !(sidesOnly && x >= 0 && x < ViewW))
                     {
                         ushort c = tex[row + u];
                         px[dst + x] = level < 16 ? Brightness.T(level, c) : c;
