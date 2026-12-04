@@ -32,7 +32,7 @@ Touch controls: tap = left click, long-press or two-finger tap = right click, dr
 
 ## Building
 
-- **CI** (`.github/workflows/build-ios.yml`): Linux runs the tests and exports the Xcode project;
+- **CI** (`.github/workflows/build-ios.yml`): Linux exports the Xcode project (one Unity activation per run);
   macOS only runs `xcodebuild` and zips the unsigned IPA.
   Needs the repository secrets `UNITY_LICENSE`, `UNITY_EMAIL`, `UNITY_PASSWORD`.
 - **Local test build** (Windows): `Unity -batchmode -quit -projectPath . -buildTarget Win64 -executeMethod Sango2Build.BuildWindows`,
