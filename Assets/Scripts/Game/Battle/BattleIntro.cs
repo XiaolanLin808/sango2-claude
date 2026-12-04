@@ -37,7 +37,7 @@ namespace Sango2.Game.Battle
             foreach (var m in _menus) ms.Broadcast(m, Msg.CloseRequest);
         }
 
-        /// <summary>Side+0x84 bit 0x400 decides who strikes first: script 0x33's argument (0x445BCE).</summary>
+        /// <summary>0x445BCE: Side+0x84 bit 0x400 marks a persuaded (勸降) general; script 0x33 then runs BattleYield instead of the fight.</summary>
         public static int StartArg()
         {
             if ((Battlefield.Side0.Caps & 0x400) != 0) return 1;

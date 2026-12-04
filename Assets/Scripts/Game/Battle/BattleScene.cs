@@ -41,6 +41,8 @@ namespace Sango2.Game.Battle
             Battlefield.FrameCounter = () => Menus.Frame;            // 0x4A79C4
             Script.Natives.Ensure(d, Root.Sound.Play);
             Script.Natives.Battle = new BattleNatives();
+            AiTick = BattleAi.Tick;                                           // 0x444385
+            BattleAi.CloseAllMenus = () => Menus.CloseAll();                  // 0x41CD11
             BattleView.ClearTint();
             BattleNatives.Tint = (r, g, b) => { if (r < 0) BattleView.ClearTint(); else BattleView.SetTint(r, g, b); };
             BattleNatives.OpenCommandMenu = () => BattleCommand.Open(G, Menus);             // 0x48F3F8
