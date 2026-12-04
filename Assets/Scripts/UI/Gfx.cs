@@ -33,6 +33,10 @@ namespace Sango2.UI
         /// </summary>
         public void DrawMirror(Shp s, int x, int y) => s?.Blit(Fb, OriginX + x + s.HotX - (s.Width - 1), y - s.HotY, true, Level);
 
+        /// <summary>Scaled draw 0x46B910: 16.16 scales about the hotspot, negative = mirror.</summary>
+        public void DrawScaled(Shp s, int x, int y, int sx, int sy) => s?.BlitScaled(Fb, OriginX + x, y, sx, sy, Level);
+        public void DrawScaled(string shape, int x, int y, int sx, int sy) => DrawScaled(Shape(shape), x, y, sx, sy);
+
         /// <summary>Brightness for subsequent draws (0x455E4A), 0..16.</summary>
         public int Level = 16;
 

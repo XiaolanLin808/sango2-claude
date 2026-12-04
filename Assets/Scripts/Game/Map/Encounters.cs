@@ -251,6 +251,9 @@ namespace Sango2.Game.Map
             return s.Slots[s.Cursor];
         }
 
+        /// <summary>0x410A5A for war prep.</summary>
+        public static void PickFighterPublic(Side s) => PickFighter(s);
+
         /// <summary>0x41123A: 0 draw, 1 S1 won, 2 S2 won.</summary>
         static int AutoBattle(Side s1, Side s2)
         {

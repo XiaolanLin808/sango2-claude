@@ -87,6 +87,56 @@ namespace Sango2.Data
             }
         }
 
+        /// <summary>
+        /// Scaled draw (builder 0x4566E2, SPEC_RENDER §3.5): hotspot at (x, y), 16.16 scales, negative = mirror,
+        /// nearest sampling with the original's ceil/truncate rounding.
+        /// </summary>
+        public void BlitScaled(FrameBuffer fb, int X, int Y, int sx, int sy, int level = 16)
+        {
+            if (Math.Abs(sx) <= 2 || Math.Abs(sy) <= 2) return;
+            var d = _d; var px = fb.Pixels; int stride = fb.Width;
+            int cx0 = fb.ClipX0, cy0 = fb.ClipY0, cx1 = fb.ClipX1, cy1 = fb.ClipY1;
+            int ya = Y + (int)(((long)-HotY * sy + 0xFFFF) >> 16);
+            long hh = (long)Height * sy + 0xFFFF;
+            int rows, first;
+            if (sy > 0) { rows = (int)(hh >> 16); first = ya; }
+            else { rows = (int)((uint)(-hh) >> 16); first = ya - (rows - 1); }
+            long invx = (1L << 32) / sx, invy = (1L << 32) / sy;
+            long acc = invy < 0 ? -invy * (rows - 1) : 0;
+            for (int r = 0; r < rows; r++, acc += invy)
+            {
+                int ty = first + r;
+                if (ty < cy0 || ty >= cy1) continue;
+                int srcRow = (int)((ulong)acc >> 16);
+                if (srcRow < 0 || srcRow >= Height) continue;
+                int p = _rows[srcRow]; int rowBase = ty * stride;
+                while (p + 2 <= d.Length)
+                {
+                    int x = d[p] | (d[p + 1] << 8);
+                    if (x == 0xFFFF) break;
+                    int c = d[p + 2] | (d[p + 3] << 8);
+                    int src = p + 4;
+                    p = src + 2 * c;
+                    long o = x - HotX;
+                    int start = X + (int)(((o * sx + 0xFFFF) & ~0xFFFFL) >> 16);
+                    int n = (int)(((long)c * sx + 0xFFFF) >> 16);
+                    long si, step = invx;
+                    int count;
+                    if (n >= 0) { count = n; si = 0; }
+                    else { count = -n; start -= count - 1; si = -invx * (count - 1); }
+                    for (int k = 0; k < count; k++, si += step)
+                    {
+                        int tx = start + k;
+                        if (tx < cx0 || tx >= cx1) continue;
+                        int i = (int)(si >> 16);
+                        if (i < 0 || i >= c) continue;
+                        int v = d[src + 2 * i] | (d[src + 2 * i + 1] << 8);
+                        px[rowBase + tx] = level < 16 ? Brightness.T(level < 0 ? 0 : level, v) : (ushort)v;
+                    }
+                }
+            }
+        }
+
         /// <summary>Draws the sprite so that its hotspot lands on (x, y).</summary>
         public void BlitAtHotspot(FrameBuffer fb, int x, int y, bool flipX = false)
             => Blit(fb, flipX ? x - (Width - HotX) : x - HotX, y - HotY, flipX);

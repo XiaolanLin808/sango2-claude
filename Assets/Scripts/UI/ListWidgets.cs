@@ -106,6 +106,9 @@ namespace Sango2.UI
             _thumbPos = _value * track / _total;
         }
 
+        /// <summary>Re-read count/page/top from the list (message 0x800 to the bar).</summary>
+        public void Resync() { var l = L; Setup(l.Count, l.VisibleRows, l.Top); }
+
         void SetValue(int v)                            // 0x41D405
         {
             if (_dragging) return;

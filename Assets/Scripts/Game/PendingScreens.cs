@@ -30,27 +30,4 @@ namespace Sango2.Game
             base.Handle(msg, ms);
         }
     }
-
-    /// <summary>
-    /// Game state 4 (war prep 0x447F39) and the battle are not ported yet: the fight ends in a draw and the map resumes.
-    /// </summary>
-    sealed class WarPrepScene : FixedStepScene
-    {
-        float _t;
-        protected override void OnEnter() => FadeIn();
-        protected override void LogicTick()
-        {
-            _t += Step;
-            if (_t > 1.5f)
-            {
-                Map.Encounters.A.Result = 0; Map.Encounters.B.Result = 0;
-                FadeOutThen(() => Root.Switch(new Map.MapScene()));
-            }
-        }
-        protected override void Render()
-        {
-            G.Fb.Clear(0);
-            G.Text(20, 20, "WAR PREP / BATTLE (not ported yet): draw", Gfx.White, Gfx.Grey);
-        }
-    }
 }

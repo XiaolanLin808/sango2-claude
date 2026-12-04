@@ -15,12 +15,14 @@ namespace Sango2.Platform
     {
         string _dir;
         float[] _times;
+        public static bool WarPrep;
         public static (float t, int x, int y)[] Clicks = Array.Empty<(float, int, int)>();
 
         public static void InstallIfRequested(GameObject host)
         {
 #if !UNITY_IOS || UNITY_EDITOR
             var args = Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length; i++) if (args[i] == "-sango2-warprep") WarPrep = true;
             for (int i = 0; i < args.Length - 1; i++)
             {
                 if (args[i] == "-sango2-click")

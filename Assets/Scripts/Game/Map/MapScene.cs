@@ -56,10 +56,32 @@ namespace Sango2.Game.Map
                 else if (r?.Troop != null) { MapWorld.SelCity = null; MapWorld.SelTroop = r.Troop; MapWorld.CenterView(r.Troop.X, r.Troop.Y); }
                 St.FirstPalace = false;
             }
+            if (Platform.DevCapture.WarPrep && !_devWar) { _devWar = true; DevWar(); }
             // RunScript(0, 0x35): SmartScript VM not ported yet.
             Objects.Touch = MapWorld.Touch;
             FadeIn();
             Root.Sound.PlayMusic(St.Player.Select);
+        }
+
+        static bool _devWar;
+
+        /// <summary>Dev capture (-sango2-warprep): the player's city against the nearest enemy city, straight to war prep.</summary>
+        void DevWar()
+        {
+            var me = St.Player.Ruler?.City; if (me == null) return;
+            City best = null; int bd = int.MaxValue;
+            foreach (var c in St.Sc.Cities)
+            {
+                if (c.Owner == null || c.Owner == St.Player || c.Governor == null) continue;
+                int d = (c.X - me.X) * (c.X - me.X) + (c.Y - me.Y) * (c.Y - me.Y);
+                if (d < bd) { bd = d; best = c; }
+            }
+            if (best == null) return;
+            Encounters.FillCity(best, Encounters.A); Encounters.FillCity(me, Encounters.B);
+            Encounters.PlayerSide = Encounters.B; Encounters.EnemySide = Encounters.A;
+            Encounters.Battlefield = BattlefieldAt(best.X, best.Y, best);
+            Encounters.PendingReport = false;
+            MapWorld.ExitReq = 2;
         }
 
         public override void Exit()
@@ -116,7 +138,7 @@ namespace Sango2.Game.Map
             if (MapWorld.ExitReq != 0 && !MapWorld.MessagesBusy())
             {
                 if (MapWorld.ExitReq == 1) FadeOutThen(() => Root.Switch(new PalaceScene()));
-                else if (MapWorld.ExitReq == 2) FadeOutThen(() => Root.Switch(new WarPrepScene()));
+                else if (MapWorld.ExitReq == 2) { Battle.War.Begin(); FadeOutThen(() => Root.Switch(new Battle.WarPrepScene())); }
             }
             if (MapWorld.GameEnd != 0 && !MapWorld.MessagesBusy())
             {
