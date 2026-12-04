@@ -49,6 +49,55 @@ namespace Sango2.Game.Battle.Engine
             }
         }
 
+        // ---- night tint (0x4A666C, tint object 0x4A7BD8) ----
+
+        /// <summary>0x4A666C: draw the floor, layers and OF_BACKGROUND objects through the tint table.</summary>
+        public static bool Night;
+        static ushort[] _tint;
+        static ushort[] _floorTint;
+        static readonly Dictionary<Shp, Shp> _tinted = new Dictionary<Shp, Shp>();
+
+        /// <summary>0x46CE60: channel table, pct = ftol(v·0.5555…), out = min(255, i·pct/100).</summary>
+        static byte[] Channel(int v)
+        {
+            int pct = (int)(v * 0.5555555555555556);
+            var t = new byte[256];
+            for (int i = 0; i < 256; i++) t[i] = (byte)(pct == 100 ? i : Math.Min(255, i * pct / 100));
+            return t;
+        }
+
+        /// <summary>0x46D0A0 + 0x43A662: build the 565 table (0x46D7A0 / 0x46D8E0) and switch the field to it.</summary>
+        public static void SetTint(int r, int g, int b)
+        {
+            var R = Channel(r); var G = Channel(g); var B = Channel(b);
+            var lut = new ushort[0x10000];
+            for (int c = 0; c < 0x10000; c++)
+                lut[c] = (ushort)(((((R[(c >> 8) & 0xF8] & 0xF8) << 5) | (G[(c >> 3) & 0xFC] & 0xFC)) << 3) | (B[(c & 0x1F) * 8] >> 3));
+            _tint = lut; _tinted.Clear(); _floorTint = null; Night = true;
+        }
+
+        /// <summary>0x43A750: back to the normal field.</summary>
+        public static void ClearTint() { Night = false; _tinted.Clear(); _floorTint = null; }
+
+        /// <summary>The shape to draw for a layer or OF_BACKGROUND object (0x46D0C0, converted once).</summary>
+        public static Shp Tinted(Shp s)
+        {
+            if (!Night || s == null || _tint == null) return s;
+            if (!_tinted.TryGetValue(s, out var t)) _tinted[s] = t = s.Mapped(_tint);
+            return t;
+        }
+
+        static ushort[] FloorPixels()
+        {
+            if (!Night || _tint == null || FloorTex == null) return FloorTex;
+            if (_floorTint == null)
+            {
+                _floorTint = new ushort[FloorTex.Length];
+                for (int i = 0; i < FloorTex.Length; i++) _floorTint[i] = _tint[FloorTex[i]];   // 0x46D110
+            }
+            return _floorTint;
+        }
+
         /// <summary>0x441E07: camX in [0xF0, 0x19A0], camY in [0, 800].</summary>
         public static void Clamp()
         {
@@ -75,7 +124,7 @@ namespace Sango2.Game.Battle.Engine
                     t[dst + x] = (ushort)(((c & 0xFFE0) << 1) | (c & 0x1F));
                 }
             }
-            FloorTex = t; FloorW = w; FloorHt = h;
+            FloorTex = t; FloorW = w; FloorHt = h; _floorTint = null;
             return true;
         }
 
@@ -83,6 +132,7 @@ namespace Sango2.Game.Battle.Engine
         public static void DrawFloor(FrameBuffer fb, int originX, int level)
         {
             if (FloorTex == null) return;
+            var tex = FloorPixels();
             int X = 0x140, Y = Horizon, U = CamX, V = MaxDist - CamY, K = CamH, Hc = Focal;
             int umask = FloorW - 1, vmask = FloorHt - 1, w = FloorW;
             var px = fb.Pixels; int stride = fb.Width;
@@ -104,7 +154,7 @@ namespace Sango2.Game.Battle.Engine
                     int sx = originX + x;
                     if (sx >= 0 && sx < stride)
                     {
-                        ushort c = FloorTex[row + u];
+                        ushort c = tex[row + u];
                         px[dst + x] = level < 16 ? Brightness.T(level, c) : c;
                     }
                     frac += (uint)stepFrac; u = (u + stepInt + (int)(frac >> 16)) & umask; frac &= 0xFFFF;
@@ -175,6 +225,7 @@ namespace Sango2.Game.Battle.Engine
             if (o.ScaleY != 0x10000) sy = (int)((double)scale * o.ScaleY / 65536.0f);
             var shape = shapeOverride ?? o.ShapeOverride ?? o.Frame?.Shape(_data);
             if (shape == null) return;
+            if ((o.Flags & OF.Background) != 0) shape = Tinted(shape);
             int depth = Math.Max(1, 0x400 - ((o.Y >> 17) + 0x80));
             if (o.Field66 != -1) depth = o.Field66;
             int fx = o.Dir == 0 ? -sx : sx;

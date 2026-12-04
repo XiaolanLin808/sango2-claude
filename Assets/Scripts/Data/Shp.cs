@@ -175,6 +175,29 @@ namespace Sango2.Data
             return (ushort)(s & m);
         }
 
+        /// <summary>0x46CED0: a copy with every pixel passed through a 64K colour table.</summary>
+        public Shp Mapped(ushort[] lut)
+        {
+            var d = (byte[])_d.Clone();
+            for (int y = 0; y < Height; y++)
+            {
+                int p = _rows[y];
+                while (p + 2 <= d.Length)
+                {
+                    int x = d[p] | (d[p + 1] << 8);
+                    if (x == 0xFFFF) break;
+                    int n = d[p + 2] | (d[p + 3] << 8);
+                    p += 4;
+                    for (int i = 0; i < n; i++, p += 2)
+                    {
+                        ushort c = lut[d[p] | (d[p + 1] << 8)];
+                        d[p] = (byte)c; d[p + 1] = (byte)(c >> 8);
+                    }
+                }
+            }
+            return new Shp(d);
+        }
+
         /// <summary>Draws the sprite so that its hotspot lands on (x, y).</summary>
         public void BlitAtHotspot(FrameBuffer fb, int x, int y, bool flipX = false)
             => Blit(fb, flipX ? x - (Width - HotX) : x - HotX, y - HotY, flipX);

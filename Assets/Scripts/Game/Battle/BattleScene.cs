@@ -41,7 +41,9 @@ namespace Sango2.Game.Battle
             Battlefield.FrameCounter = () => Menus.Frame;            // 0x4A79C4
             Script.Natives.Ensure(d, Root.Sound.Play);
             Script.Natives.Battle = new BattleNatives();
-            BattleNatives.OpenCommandMenu = () => Debug.Log("[Battle] command menu not ported yet");
+            BattleView.ClearTint();
+            BattleNatives.Tint = (r, g, b) => { if (r < 0) BattleView.ClearTint(); else BattleView.SetTint(r, g, b); };
+            BattleNatives.OpenCommandMenu = () => BattleCommand.Open(G, Menus);             // 0x48F3F8
             Messages.AutoDemoFlags = MapWorld.CheatFlags & 0x100;
             BattleState.Cheat = MapWorld.CheatFlags;
             BattleState.Begin();
@@ -193,7 +195,7 @@ namespace Sango2.Game.Battle
             BattleView.DrawFloor(G.Fb, G.OriginX, level);                          // 0x46BE10
             int l = G.Level; G.Level = level;
             foreach (var s in new[] { _bg, _mg, _fg })
-                if (s != null) G.Draw(s, -BattleView.LayerOffset(s.Width), 0);
+                if (s != null) G.Draw(BattleView.Tinted(s), -BattleView.LayerOffset(s.Width), 0);
             G.Level = l;
             BattleView.DrawObjects(G.Fb, G.OriginX, Root.Data, fade);              // 0x4402D9
             BattleHud.Draw(G, Menus.Frame);                                        // 0x441212
