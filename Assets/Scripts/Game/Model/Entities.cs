@@ -81,8 +81,8 @@ namespace Sango2.Game.Model
         public short Tire;                       // +0x3A
         public short Loyalty;                    // +0x3C
         public short Speed;                      // +0x40
-        public short SoldiersA, SoldiersAMax;    // +0x42 / +0x44
-        public short SoldiersB, SoldiersBMax;    // +0x46 / +0x48
+        public short InfantryMax, Infantry;      // +0x42 max / +0x44 current (徵兵 0x416415 raises +0x44 up to +0x42)
+        public short CavalryMax, Cavalry;        // +0x46 max / +0x48 current
         public readonly ushort[] Pos = new ushort[5];   // +0x4A per era: city id, 0x2000 未 or 0x1000 gone
         public readonly byte[] Skills = new byte[8];     // +0x54 learned battle skills
         public readonly byte[] WiseSkills = new byte[8]; // +0x5C learned strategist skills

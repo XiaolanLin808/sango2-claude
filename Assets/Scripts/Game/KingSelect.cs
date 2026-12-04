@@ -183,7 +183,7 @@ namespace Sango2.Game
                         }
                         foreach (var t in k.Troops) money += t.Money;
                         foreach (var ge in k.Generals)                   // 0x409D19 / 0x409D5F
-                            if (ge.Status == GenStatus.Employed) { gens++; soldiers += ge.SoldiersBMax + ge.SoldiersAMax; }
+                            if (ge.Status == GenStatus.Employed) { gens++; soldiers += ge.Cavalry + ge.Infantry; }
                         Line(g, 0x92, 0x56, 0, cities);
                         Line(g, 0x92, 0x74, 1, passes);
                         Line(g, 0x13A, 0x56, 2, gens);

@@ -204,8 +204,8 @@ namespace Sango2.Game.Model
                 g.Level = (short)Rules.LevelFromExp(g.Exp);
                 g.HP = (short)Rules.MaxHP(g); g.MaxHP = g.HP;
                 g.MP = (short)Rules.MaxMP(g); g.MaxMP = g.MP;
-                g.SoldiersAMax = (short)Rules.SoldiersA(g); g.SoldiersA = g.SoldiersAMax;
-                g.SoldiersBMax = (short)Rules.SoldiersB(g); g.SoldiersB = g.SoldiersBMax;
+                g.InfantryMax = (short)Rules.SoldiersA(g); g.Infantry = g.InfantryMax;
+                g.CavalryMax = (short)Rules.SoldiersB(g); g.Cavalry = g.CavalryMax;
                 g.Constancy = (short)s.GetInt("CONSTANCY", 3);
                 g.Type = (short)s.GetInt("TYPE", 0);
                 g.Spirit = 80; g.Tire = 0; g.Loyalty = 90;
