@@ -61,7 +61,17 @@ namespace Sango2.Platform
                 while (Time.realtimeSinceStartup < t) yield return null;
                 yield return new WaitForEndOfFrame();
                 var tex = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
-                tex.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
+                var cam = Camera.allCamerasCount > 0 ? Camera.allCameras[0] : null;
+                if (Application.isBatchMode && cam != null)
+                {
+                    // No window to read (batch mode, or a disconnected remote session): render the camera offscreen.
+                    var rt = RenderTexture.GetTemporary(Screen.width, Screen.height, 0);
+                    cam.targetTexture = rt; cam.Render(); cam.targetTexture = null;
+                    var prev = RenderTexture.active; RenderTexture.active = rt;
+                    tex.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
+                    RenderTexture.active = prev; RenderTexture.ReleaseTemporary(rt);
+                }
+                else tex.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
                 WriteBmp(Path.Combine(_dir, $"shot_{t:00.0}s.bmp"), tex);
                 Destroy(tex);
                 // The logical framebuffer straight from memory, independent of the GPU path.
