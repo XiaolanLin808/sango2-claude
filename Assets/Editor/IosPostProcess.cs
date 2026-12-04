@@ -43,6 +43,9 @@ public static class IosPostProcess
             proj.SetBuildProperty(guid, "STRIP_INSTALLED_PRODUCT", "YES");
             proj.SetBuildProperty(guid, "GCC_OPTIMIZATION_LEVEL", "s");
         }
+        // The product name is Chinese, which Unity reduces to "2" for the bundle/executable name.
+        // Use an ASCII bundle name; the home screen still shows CFBundleDisplayName.
+        proj.SetBuildProperty(proj.GetUnityMainTargetGuid(), "PRODUCT_NAME", "Sango2");
         proj.WriteToFile(projPath);
     }
 }

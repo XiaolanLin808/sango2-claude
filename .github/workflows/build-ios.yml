@@ -41,6 +41,9 @@ jobs:
 
   export:
     name: Export Xcode project (Linux)
+    # Sequential, not parallel: a Unity Personal account has a limited number of activation seats,
+    # and two jobs activating at once fail with ActivationLimitReached.
+    needs: [test]
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
