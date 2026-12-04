@@ -47,14 +47,16 @@ namespace Sango2.Boot
             if (_cjk == null && !_cjkChecked)
             {
                 _cjkChecked = true;
-                // On iOS the OS font list includes "PingFang SC", but loading it fails in the Simulator smoke run
-                // ("Unable to load font face", "No Font Asset has been assigned") and every label disappears.
-                // The default font falls back to the system CJK fonts on mobile, so only desktop picks an OS font.
-                if (Application.isMobilePlatform) { Debug.Log("[Sango2] mobile: using the default IMGUI font"); return null; }
-                var installed = new System.Collections.Generic.HashSet<string>(Font.GetOSInstalledFontNames());
-                foreach (var name in new[] { "PingFang SC", "Heiti SC", "Hiragino Sans GB", "Microsoft YaHei", "Microsoft YaHei UI", "SimHei", "Noto Sans CJK SC" })
-                    if (installed.Contains(name)) { _cjk = Font.CreateDynamicFontFromOSFont(name, size); Debug.Log("[Sango2] import screen font: " + name); break; }
-                if (_cjk == null) Debug.Log("[Sango2] no CJK OS font found; using the default IMGUI font");
+                // Same font list as the in-game text overlay; the default IMGUI font shows many simplified
+                // characters as boxes on iOS. Kept only if it really has CJK glyphs.
+                var f = Font.CreateDynamicFontFromOSFont(new[] { "PingFang SC", "Heiti SC", "STHeiti", "Hiragino Sans GB", "Microsoft YaHei", "SimHei", "Noto Sans CJK SC" }, size);
+                if (f != null)
+                {
+                    f.RequestCharactersInTexture("国游戏音", size);
+                    bool ok = f.GetCharacterInfo('游', out var ci, size) && ci.maxX - ci.minX > size / 3;
+                    Debug.Log($"[Sango2] import screen font: CJK probe {(ok ? "ok" : "failed")} ({ci.maxX - ci.minX}x{ci.maxY - ci.minY} at {size})");
+                    if (ok) _cjk = f;
+                }
             }
             return _cjk;   // null keeps the skin's default font
         }

@@ -47,6 +47,7 @@ namespace Sango2.Platform
                 Debug.LogWarning("[Sango2] no CJK system font; text stays bitmap");
                 _font = null; return;
             }
+            Debug.Log($"[Sango2] text overlay: system font ok (国 {probe.maxX - probe.minX}x{probe.maxY - probe.minY} at 64)");
             _mat = new Material(Resources.Load<Shader>("Sango2Text")) { mainTexture = _font.material.mainTexture, renderQueue = 4001 };
             _mesh.MarkDynamic();
             _go = new GameObject("Text");
