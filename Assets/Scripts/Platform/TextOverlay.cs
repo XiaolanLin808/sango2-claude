@@ -22,7 +22,7 @@ namespace Sango2.Platform
             ? new Metrics { InkTop = 2, InkBottom = 16, Baseline = 15 }
             : new Metrics { InkTop = 2, InkBottom = 13, Baseline = 14 };
 
-        readonly Font _font;
+        readonly GlyphSource _font;
         readonly Material _mat;
         readonly Mesh _mesh = new Mesh();
         readonly GameObject _go;
@@ -44,7 +44,7 @@ namespace Sango2.Platform
         {
             _font = PickFont();
             if (_font == null) return;
-            _mat = new Material(Resources.Load<Shader>("Sango2Text")) { mainTexture = _font.material.mainTexture, renderQueue = 4001 };
+            _mat = new Material(Resources.Load<Shader>("Sango2Text")) { mainTexture = _font.Texture, renderQueue = 4001 };
             _mesh.MarkDynamic();
             _go = new GameObject("Text");
             Object.DontDestroyOnLoad(_go);
@@ -56,37 +56,30 @@ namespace Sango2.Platform
             _go.transform.position = new Vector3(0, 0, -1f);
         }
 
-        // Simplified-only forms: a font without them (iOS falls back to a Japanese face when a name is not found)
-        // draws these as empty cells, while shared characters such as 国 look fine.
-        const string Probe = "传戏资测选头补检将国";
-
-        static bool HasSimplified(Font f)
+        /// <summary>A glyph source that really has simplified Chinese, or null (text then stays bitmap).</summary>
+        static GlyphSource PickFont()
         {
-            f.RequestCharactersInTexture(Probe, 48);
-            foreach (char ch in Probe)
-                if (!f.GetCharacterInfo(ch, out var ci, 48) || ci.maxX - ci.minX < 16 || ci.maxY - ci.minY < 16) return false;
-            return true;
-        }
-
-        /// <summary>The first installed font that really has simplified Chinese, or null (text then stays bitmap).</summary>
-        static Font PickFont()
-        {
+            if (NativeGlyphs.Available)
+            {
+                var n = new NativeGlyphs();
+                if (n.HasSimplified()) { Debug.Log("[Sango2] text overlay font: CoreText PingFang SC"); return n; }
+                Debug.Log("[Sango2] CoreText PingFang SC lacks simplified Chinese");
+            }
             string[] installed;
             try { installed = Font.GetOSInstalledFontNames(); } catch { installed = new string[0]; }
             var cands = new List<string>(OsFonts);
             foreach (var n in installed)
-                if ((n.Contains("PingFang") || n.Contains("SC") || n.Contains("GB") || n.Contains("Hei") || n.Contains("YaHei") || n.Contains("Song"))
+                if ((n.Contains("PingFang") || n.Contains("SC") || n.Contains("GB") || n.Contains("Hei") || n.Contains("Song"))
                     && !cands.Contains(n)) cands.Add(n);
-            Debug.Log("[Sango2] OS fonts (" + installed.Length + "): " + string.Join(", ", installed.Length > 80 ? installed[..80] : installed));
             foreach (var n in cands)
             {
                 if (installed.Length > 0 && System.Array.IndexOf(installed, n) < 0) continue;
                 var f = Font.CreateDynamicFontFromOSFont(n, 32);
-                if (f != null && HasSimplified(f)) { Debug.Log("[Sango2] text overlay font: " + n); return f; }
-                if (f != null) Debug.Log("[Sango2] font " + n + " lacks simplified Chinese");
+                if (f == null) continue;
+                var src = new UnityFontGlyphs(f);
+                if (src.HasSimplified()) { Debug.Log("[Sango2] text overlay font: " + n); return src; }
+                Debug.Log("[Sango2] font " + n + " lacks simplified Chinese");
             }
-            var any = Font.CreateDynamicFontFromOSFont(OsFonts, 32);
-            if (any != null && HasSimplified(any)) { Debug.Log("[Sango2] text overlay font: OS fallback"); return any; }
             Debug.LogWarning("[Sango2] no simplified-Chinese system font; text stays bitmap");
             return null;
         }
@@ -94,9 +87,9 @@ namespace Sango2.Platform
         /// <summary>Width in screen pixels of <paramref name="s"/> at <paramref name="px"/>.</summary>
         public float Measure(string s, int px)
         {
-            _font.RequestCharactersInTexture(s, px);
+            _font.Request(s, px);
             float w = 0;
-            foreach (char ch in s) if (_font.GetCharacterInfo(ch, out var ci, px)) w += ci.advance;
+            foreach (char ch in s) if (_font.Get(ch, px, out var ci)) w += ci.advance;
             return w;
         }
 
@@ -110,10 +103,10 @@ namespace Sango2.Platform
             foreach (var para in s.Split('\n'))
             {
                 var line = new StringBuilder(); float w = 0;
-                _font.RequestCharactersInTexture(para, px);
+                _font.Request(para, px);
                 foreach (char ch in para)
                 {
-                    float a = _font.GetCharacterInfo(ch, out var ci, px) ? ci.advance : 0;
+                    float a = _font.Get(ch, px, out var ci) ? ci.advance : 0;
                     if (w + a > maxW && line.Length > 0)
                     {
                         _free.Add(new Free { S = line.ToString(), X = x, Y = y, Px = px, C = c });
@@ -131,8 +124,8 @@ namespace Sango2.Platform
         int SizeFor(float inkPx)
         {
             const int probe = 64;
-            _font.RequestCharactersInTexture(Ref.ToString(), probe);
-            if (!_font.GetCharacterInfo(Ref, out var ci, probe) || ci.maxY - ci.minY <= 0) return Mathf.Max(8, Mathf.RoundToInt(inkPx * 1.1f));
+            _font.Request(Ref.ToString(), probe);
+            if (!_font.Get(Ref, probe, out var ci) || ci.maxY - ci.minY <= 0) return Mathf.Max(8, Mathf.RoundToInt(inkPx * 1.1f));
             return Mathf.Clamp(Mathf.RoundToInt(probe * inkPx / (ci.maxY - ci.minY)), 6, 200);
         }
 
@@ -160,12 +153,13 @@ namespace Sango2.Platform
             }
             // Strings queued from OnGUI arrive after this frame's build: show the last complete set.
             if (_free.Count > 0) { _freeShown.Clear(); _freeShown.AddRange(_free); _free.Clear(); }
-            foreach (var f in _freeShown) _font.RequestCharactersInTexture(f.S, f.Px);
-            _font.RequestCharactersInTexture(_chars20.ToString(), _fs20);
-            _font.RequestCharactersInTexture(_chars15.ToString(), _fs15);
-            _font.GetCharacterInfo(Ref, out var ref20, _fs20);
-            _font.GetCharacterInfo(Ref, out var ref15, _fs15);
-            _mat.mainTexture = _font.material.mainTexture;
+            foreach (var f in _freeShown) _font.Request(f.S, f.Px);
+            _font.Request(_chars20.ToString(), _fs20);
+            _font.Request(_chars15.ToString(), _fs15);
+            _font.Get(Ref, _fs20, out var ref20);
+            _font.Get(Ref, _fs15, out var ref15);
+            _font.Flush();
+            _mat.mainTexture = _font.Texture;
             _mat.SetFloat("_Bright", bright);
 
             for (int i = 0; i < gl.Count; i++)
@@ -174,7 +168,7 @@ namespace Sango2.Platform
                 if (!g.Valid) continue;
                 bool big = g.Size >= 20;
                 int fs = big ? _fs20 : _fs15;
-                if (!_font.GetCharacterInfo(g.Ch, out var ci, fs)) continue;
+                if (!_font.Get(g.Ch, fs, out var ci)) continue;
                 var m = For(g.Size); var r = big ? ref20 : ref15;
                 // Screen coordinates: y up, frame row 0 at the top.
                 float sx(float lx) => screen.x + lx * s;
@@ -202,7 +196,7 @@ namespace Sango2.Platform
                 float pen = f.X, baseY = Screen.height - f.Y - f.Px * 0.88f;
                 foreach (char ch in f.S)
                 {
-                    if (!_font.GetCharacterInfo(ch, out var ci, f.Px)) continue;
+                    if (!_font.Get(ch, f.Px, out var ci)) continue;
                     int b = _v.Count;
                     _v.Add(new Vector3(pen + ci.minX, baseY + ci.minY)); _v.Add(new Vector3(pen + ci.maxX, baseY + ci.minY));
                     _v.Add(new Vector3(pen + ci.maxX, baseY + ci.maxY)); _v.Add(new Vector3(pen + ci.minX, baseY + ci.maxY));
