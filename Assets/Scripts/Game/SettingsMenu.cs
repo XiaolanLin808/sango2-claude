@@ -11,12 +11,36 @@ namespace Sango2.Game
     {
         public static int Music = 128, Sound = 128;   // defaults of 0x486DA8: Status 0, Sound 128, Music 128, Effect 1
 
+        // Port-only display options (the 画面增强 page, EnhanceMenu).
+        /// <summary>0 original portraits; 1, 2, 3 the bundled 三国志10 / 11 / 12 packs.</summary>
+        public static int Portraits;
+        /// <summary>0 xBR (smooth edges), 1 sharp pixels, 2 soft.</summary>
+        public static int Upscaler;
+        /// <summary>One logic step per display frame at 60 Hz (no periodic double step).</summary>
+        public static bool SmoothMotion = true;
+        /// <summary>Fill the strips beside 640-wide screens with a blurred extension instead of black.</summary>
+        public static bool SideFill = true;
+
         public static void Load()
         {
             Music = PlayerPrefs.GetInt("sango2.music", 128);
             Sound = PlayerPrefs.GetInt("sango2.sound", 128);
             Script.Natives.OptionC4 = PlayerPrefs.GetInt("sango2.c4", 1);
             Model.Scenario.GlobalOptions = PlayerPrefs.GetInt("sango2.options", 0);
+            Portraits = PlayerPrefs.GetInt("sango2.portraits", 0);
+            Upscaler = PlayerPrefs.GetInt("sango2.upscaler", 0);
+            SmoothMotion = PlayerPrefs.GetInt("sango2.smooth", 1) != 0;
+            SideFill = PlayerPrefs.GetInt("sango2.sidefill", 1) != 0;
+            ApplyDisplay();
+        }
+
+        /// <summary>Pushes the display options to the running game.</summary>
+        public static void ApplyDisplay()
+        {
+            var root = Boot.GameRoot.Instance;
+            if (root == null) return;
+            root.Data?.SetPortraits(root.Data.Pak.HasPortraitPacks ? Portraits : 0);
+            if (root.Display != null) root.Display.Upscaler = Upscaler;
         }
 
         public static void Save()
@@ -25,6 +49,10 @@ namespace Sango2.Game
             PlayerPrefs.SetInt("sango2.sound", Sound);
             PlayerPrefs.SetInt("sango2.c4", Script.Natives.OptionC4);
             PlayerPrefs.SetInt("sango2.options", Model.Scenario.GlobalOptions);
+            PlayerPrefs.SetInt("sango2.portraits", Portraits);
+            PlayerPrefs.SetInt("sango2.upscaler", Upscaler);
+            PlayerPrefs.SetInt("sango2.smooth", SmoothMotion ? 1 : 0);
+            PlayerPrefs.SetInt("sango2.sidefill", SideFill ? 1 : 0);
             PlayerPrefs.Save();
         }
 

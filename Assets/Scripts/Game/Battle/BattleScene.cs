@@ -18,6 +18,8 @@ namespace Sango2.Game.Battle
         static bool _defsLoaded;
         Shp _bg, _mg, _fg;
         protected override bool OwnsTickOrder => true;
+        /// <summary>The battlefield fills the frame; the intro screen before it is a 640 panel.</summary>
+        public override bool FullWidth => UnityEngine.Time.frameCount - BattleIntro.LastDrawFrame > 1;
 
         /// <summary>Hook for the per-tick battle AI 0x444385 (Task 6).</summary>
         public static System.Action AiTick = () => { };

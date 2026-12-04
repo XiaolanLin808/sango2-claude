@@ -50,6 +50,14 @@ namespace Sango2.Game
                 return;
             }
             _acc += dt;
+            // Smooth motion: when the frame time is close to a whole number of logic steps (a 60 Hz display
+            // against the 60.24 Hz step), run exactly that many and drop the remainder, so the accumulator
+            // never drifts into a periodic double step (visible as a judder in scrolling). 0.4% slower game time.
+            if (Settings.SmoothMotion)
+            {
+                int n = Mathf.RoundToInt(dt / Step);
+                if (n >= 1 && n <= 4 && Mathf.Abs(dt - n * Step) < 0.15f * Step) _acc = n * Step;
+            }
             int steps = 0;
             while (_acc >= Step && steps < 16)
             {

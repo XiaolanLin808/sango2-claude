@@ -16,6 +16,7 @@ namespace Sango2.Game.Map
         byte[] _mask;
         Shp _map;
         protected override bool OwnsTickOrder => true;
+        public override bool FullWidth => true;
 
         struct DrawItem { public Shp S; public int X, Y, Depth, Seq; public bool Mirror; }
         readonly List<DrawItem> _draws = new List<DrawItem>();

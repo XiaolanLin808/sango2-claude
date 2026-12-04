@@ -97,6 +97,14 @@ public static class Sango2Build
     public static void StageGameData()
     {
         const string src = "GameData", dst = "Assets/StreamingAssets";
+        // CI stages the compressed copy first (Tools/stage_data.py: Sango2.pkz + 128 kbps music); keep it.
+        if (File.Exists(Path.Combine(dst, "Sango2.pkz")) && Directory.Exists(Path.Combine(dst, "MP3")))
+        {
+            if (File.Exists(Path.Combine(dst, "Sango2.PAK"))) File.Delete(Path.Combine(dst, "Sango2.PAK"));
+            Debug.Log($"[Sango2Build] using staged Sango2.pkz ({new FileInfo(Path.Combine(dst, "Sango2.pkz")).Length / 1048576} MB)");
+            AssetDatabase.Refresh();
+            return;
+        }
         var parts = Directory.Exists(src) ? Directory.GetFiles(src, "Sango2.PAK.part*").OrderBy(f => int.Parse(f.Substring(f.LastIndexOf("part") + 4))).ToArray() : new string[0];
         if (parts.Length == 0) throw new Exception("GameData/Sango2.PAK.part* missing: the build would have no game data");
         Directory.CreateDirectory(dst);

@@ -11,11 +11,28 @@ namespace Sango2.Data
     /// The directory at dirOffset holds count entries of 64 bytes:
     /// u32 size, u32 offset, 16 zero bytes, char name[40] (ASCII, backslashes, NUL-terminated).
     /// Files are stored raw. Loose files in an override folder replace PAK entries of the same path.
+    ///
+    /// It also reads Sango2.pkz, the compressed copy the iOS build ships (Tools/stage_data.py): "PKZ1", u32 entry
+    /// count, u32 block count; per block u32 offset, u32 packed size, u32 raw size; per entry u8 name length, the
+    /// name, u32 block, u32 offset in block, u32 size. Blocks are raw LZMA1 (<see cref="Lzma"/>) of up to 256 KB of
+    /// whole files from one folder; decoded blocks are kept in a small LRU cache. Entries under P10\, P11\, P12\
+    /// are the optional portrait packs, used for SHAPE\FACE\ when <see cref="Portraits"/> selects one.
     /// </summary>
     public sealed class PakArchive : IDisposable
     {
         public const int EntrySize = 64;
-        public struct Entry { public string Name; public uint Offset; public uint Size; }
+        public struct Entry { public string Name; public uint Offset; public uint Size; public int Block; }
+        struct Block { public long Offset; public int Packed, Raw; }
+
+        readonly Block[] _blocks;   // null for a raw PAK
+        readonly Dictionary<string, Entry> _packs = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
+        readonly Dictionary<int, byte[]> _blockCache = new Dictionary<int, byte[]>();
+        readonly LinkedList<int> _blockLru = new LinkedList<int>();
+        const int BlockCacheMax = 48;   // up to 12 MB of decoded blocks
+
+        /// <summary>0 = the original portraits; 1, 2, 3 = the 三国志10 / 11 / 12 packs (when the archive has them).</summary>
+        public int Portraits;
+        public bool HasPortraitPacks { get; private set; }
 
         readonly FileStream _stream;
         readonly Dictionary<string, Entry> _entries = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
@@ -30,7 +47,26 @@ namespace Sango2.Data
             _overrideDir = overrideDir;
             _stream = new FileStream(pakPath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.RandomAccess);
             var hdr = new byte[24];
-            ReadExact(_stream, hdr, 0, 24);
+            ReadExact(_stream, hdr, 0, 12);
+            if (hdr[0] == 'P' && hdr[1] == 'K' && hdr[2] == 'Z' && hdr[3] == '1')
+            {
+                int ne = BitConverter.ToInt32(hdr, 4), nb = BitConverter.ToInt32(hdr, 8);
+                var bt = new byte[nb * 12];
+                ReadExact(_stream, bt, 0, bt.Length);
+                _blocks = new Block[nb];
+                for (int i = 0; i < nb; i++)
+                    _blocks[i] = new Block { Offset = BitConverter.ToUInt32(bt, i * 12), Packed = BitConverter.ToInt32(bt, i * 12 + 4), Raw = BitConverter.ToInt32(bt, i * 12 + 8) };
+                var br = new BinaryReader(_stream, Encoding.ASCII, true);
+                for (int i = 0; i < ne; i++)
+                {
+                    string name = Encoding.ASCII.GetString(br.ReadBytes(br.ReadByte()));
+                    var e = new Entry { Name = name, Block = br.ReadInt32(), Offset = br.ReadUInt32(), Size = br.ReadUInt32() };
+                    if (name.Length > 4 && name[0] == 'P' && name[3] == '\\') { _packs[Normalize(name)] = e; HasPortraitPacks = true; }
+                    else _entries[Normalize(name)] = e;
+                }
+                return;
+            }
+            ReadExact(_stream, hdr, 12, 12);
             if (hdr[0] != 'P' || hdr[1] != 'A' || hdr[2] != 'K' || hdr[3] != 'S')
                 throw new InvalidDataException("Not a Sango2 PAK (missing PAKS magic)");
             int count = BitConverter.ToInt32(hdr, 4);
@@ -62,6 +98,7 @@ namespace Sango2.Data
                 {
                     var h = new byte[12];
                     if (fs.Read(h, 0, 12) != 12) return false;
+                    if (h[0] == 'P' && h[1] == 'K' && h[2] == 'Z' && h[3] == '1') return BitConverter.ToInt32(h, 4) > 0;
                     return h[0] == 'P' && h[1] == 'A' && h[2] == 'K' && h[3] == 'S' && BitConverter.ToUInt32(h, 8) < fs.Length;
                 }
             }
@@ -98,14 +135,39 @@ namespace Sango2.Data
             string norm = Normalize(name);
             string ov = OverridePath(norm);
             if (ov != null) return File.ReadAllBytes(ov);
-            if (!_entries.TryGetValue(norm, out var e)) return null;
+            Entry e;
+            if (Portraits > 0 && norm.StartsWith("SHAPE\\FACE\\", StringComparison.Ordinal)
+                && _packs.TryGetValue("P" + (9 + Portraits) + "\\" + norm, out e)) { }
+            else if (!_entries.TryGetValue(norm, out e)) return null;
             var buf = new byte[e.Size];
             lock (_lock)
             {
-                _stream.Position = e.Offset;
-                ReadExact(_stream, buf, 0, buf.Length);
+                if (_blocks != null) Buffer.BlockCopy(BlockData(e.Block), (int)e.Offset, buf, 0, buf.Length);
+                else
+                {
+                    _stream.Position = e.Offset;
+                    ReadExact(_stream, buf, 0, buf.Length);
+                }
             }
             return buf;
+        }
+
+        byte[] BlockData(int i)
+        {
+            if (_blockCache.TryGetValue(i, out var d))
+            {
+                _blockLru.Remove(i); _blockLru.AddLast(i);
+                return d;
+            }
+            var b = _blocks[i];
+            var packed = new byte[b.Packed];
+            _stream.Position = b.Offset;
+            ReadExact(_stream, packed, 0, packed.Length);
+            d = new byte[b.Raw];
+            Lzma.Decode(packed, 0, packed.Length, d, 0, b.Raw);
+            _blockCache[i] = d; _blockLru.AddLast(i);
+            if (_blockLru.Count > BlockCacheMax) { _blockCache.Remove(_blockLru.First.Value); _blockLru.RemoveFirst(); }
+            return d;
         }
 
         static void ReadExact(Stream s, byte[] b, int off, int len)

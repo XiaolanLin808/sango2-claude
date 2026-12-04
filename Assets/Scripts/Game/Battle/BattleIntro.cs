@@ -12,6 +12,8 @@ namespace Sango2.Game.Battle
     /// </summary>
     public static class BattleIntro
     {
+        /// <summary>Unity frame in which the intro backdrop last drew (the battle scene is a 640 panel then).</summary>
+        public static int LastDrawFrame = -10;
         static Menu[] _menus;
 
         /// <summary>0x443AA9.</summary>
@@ -58,6 +60,7 @@ namespace Sango2.Game.Battle
                 {
                     case Msg.Create: Flags |= 0x16; _fade = -1; return;
                     case Msg.Draw:
+                        LastDrawFrame = UnityEngine.Time.frameCount;
                         // The original screen was the 640 panel; on a wider screen the battlefield drawn under the
                         // intro would show beside it, so the strips outside the panel are blacked out.
                         G.Fb.FillRect(0, 0, G.OriginX, 480, 0);

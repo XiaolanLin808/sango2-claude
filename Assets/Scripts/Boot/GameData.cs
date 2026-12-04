@@ -61,8 +61,12 @@ namespace Sango2.Boot
         {
             foreach (var r in CandidateRoots())
             {
-                var p = FindFile(r, "Sango2.PAK");
-                if (p != null && PakArchive.LooksValid(p)) { root = r; return p; }
+                // Sango2.pkz is the compressed copy the iOS build ships; the original Sango2.PAK works too.
+                foreach (var name in new[] { "Sango2.pkz", "Sango2.PAK" })
+                {
+                    var p = FindFile(r, name);
+                    if (p != null && PakArchive.LooksValid(p)) { root = r; return p; }
+                }
             }
             root = null;
             return null;
@@ -104,6 +108,14 @@ namespace Sango2.Boot
             _lru.AddLast(key);
             if (_lru.Count > ShpCacheMax) { _shpCache.Remove(_lru.First.Value); _lru.RemoveFirst(); }
             return s;
+        }
+
+        /// <summary>Switches the portrait set (0 original, 1..3 the bundled packs) and drops cached sprites.</summary>
+        public void SetPortraits(int set)
+        {
+            if (Pak.Portraits == set) return;
+            Pak.Portraits = set;
+            _shpCache.Clear(); _lru.Clear();
         }
 
         public void Dispose() => Pak?.Dispose();

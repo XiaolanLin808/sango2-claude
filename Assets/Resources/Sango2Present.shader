@@ -2,9 +2,17 @@
 // upscaler (after Hyllian's xBR-lv2, MIT licence): edges between flat colour areas are found from the
 // 5x5 neighbourhood and redrawn as smooth 30/45/60-degree lines, so outlines, diagonals and sprite
 // edges come out clean instead of blocky or blurred. The blend width follows the actual scale factor.
+// _Mode 1 is sharp-bilinear (square pixels, soft only at texel borders), _Mode 2 plain bilinear.
+// With _Fill on, the strips outside the centred 640 panel (_Panel = its u range) show _AmbTex, a small
+// blurred copy of the panel built on the CPU, zoomed to the frame width.
 Shader "Sango2/Present"
 {
-    Properties { _MainTex ("Frame", 2D) = "black" {} _Bright ("Brightness", Float) = 1 }
+    Properties
+    {
+        _MainTex ("Frame", 2D) = "black" {} _AmbTex ("Ambient", 2D) = "black" {}
+        _Bright ("Brightness", Float) = 1 _Mode ("Upscaler", Float) = 0 _Fill ("Side fill", Float) = 0
+        _Panel ("Panel u range, zoom", Vector) = (0, 1, 1, 0)
+    }
     SubShader
     {
         Tags { "Queue"="Overlay" "RenderType"="Opaque" }
@@ -19,6 +27,9 @@ Shader "Sango2/Present"
             sampler2D _MainTex;
             float4 _MainTex_TexelSize;
             float _Bright;   // fade: 0 = black, 1 = full
+            sampler2D _AmbTex;
+            float _Mode, _Fill;
+            float4 _Panel;   // x, y: panel u range; z: frame width / 640
 
             #define XBR_Y_WEIGHT 48.0
             #define XBR_EQ_THRESHOLD 15.0
@@ -51,6 +62,23 @@ Shader "Sango2/Present"
             {
                 float2 ts = _MainTex_TexelSize.xy;
                 float2 pos = i.uv * _MainTex_TexelSize.zw;
+                float2 fw = fwidth(pos);
+                if (_Fill > 0.5 && (i.uv.x < _Panel.x || i.uv.x > _Panel.y))
+                {
+                    // The panel image zoomed to the frame width (vertically centred), blurred and dimmed.
+                    float2 auv = float2(i.uv.x, 0.5 + (i.uv.y - 0.5) / _Panel.z);
+                    return fixed4(tex2D(_AmbTex, auv).rgb * (0.45 * _Bright), 1);
+                }
+                if (_Mode > 1.5) return fixed4(tex2D(_MainTex, i.uv).rgb * _Bright, 1);
+                if (_Mode > 0.5)
+                {
+                    // sharp-bilinear: each texel is a flat square; only a one-screen-pixel band at its border blends.
+                    float2 scale = max(1.0 / max(fw, 1e-4), 1.0);
+                    float2 cd = frac(pos) - 0.5;
+                    float2 range = 0.5 - 0.5 / scale;
+                    float2 f = (cd - clamp(cd, -range, range)) * scale + 0.5;
+                    return fixed4(tex2D(_MainTex, (floor(pos) + f) * ts).rgb * _Bright, 1);
+                }
                 float2 fp = frac(pos);
                 float2 tc = (floor(pos) + 0.5) * ts;
                 float2 dx = float2(ts.x, 0), dy = float2(0, ts.y);
@@ -83,7 +111,7 @@ Shader "Sango2/Present"
                 float4 lv2_left = ne(e, g) * ne(d, g);
                 float4 lv2_up   = ne(e, c) * ne(b, c);
 
-                float delta = clamp(length(fwidth(pos)), 0.05, 0.5);
+                float delta = clamp(length(fw), 0.05, 0.5);
                 float4 fx45i = saturate((fx      + delta - Co - Ci) / (2.0 * delta));
                 float4 fx45  = saturate((fx      + delta - Co)      / (2.0 * delta));
                 float4 fx30  = saturate((fx_left + delta - Cx)      / (2.0 * delta));

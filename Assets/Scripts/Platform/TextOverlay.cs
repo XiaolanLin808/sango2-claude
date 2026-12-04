@@ -153,11 +153,22 @@ namespace Sango2.Platform
                 if (g.Size >= 20) { if (_seen20.Add(g.Ch)) _chars20.Append(g.Ch); }
                 else if (_seen15.Add(g.Ch)) _chars15.Append(g.Ch);
             }
-            // Strings queued from OnGUI arrive after this frame's build: show the last complete set.
-            if (_free.Count > 0) { _freeShown.Clear(); _freeShown.AddRange(_free); _free.Clear(); }
-            foreach (var f in _freeShown) _font.Request(f.S, f.Px);
+            // Free strings are queued from Tick each frame (before this build); nothing queued shows nothing.
+            _freeShown.Clear(); _freeShown.AddRange(_free); _free.Clear();
             _font.Request(_chars20.ToString(), _fs20);
             _font.Request(_chars15.ToString(), _fs15);
+            // A dynamic font may rebuild its texture on a request and drop glyphs requested before it: request the
+            // free strings last, and once more if one of their glyphs is still missing.
+            foreach (var f in _freeShown) _font.Request(f.S, f.Px);
+            foreach (var f in _freeShown)
+                foreach (char ch in f.S)
+                    if (ch > ' ' && !_font.Get(ch, f.Px, out _))
+                    {
+                        _font.Request(_chars20.ToString(), _fs20); _font.Request(_chars15.ToString(), _fs15);
+                        foreach (var f2 in _freeShown) _font.Request(f2.S, f2.Px);
+                        goto requested;
+                    }
+            requested:
             _font.Get(Ref, _fs20, out var ref20);
             _font.Get(Ref, _fs15, out var ref15);
             _font.Flush();

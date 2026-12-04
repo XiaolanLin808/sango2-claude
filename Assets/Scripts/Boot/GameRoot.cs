@@ -14,6 +14,9 @@ namespace Sango2.Boot
         public virtual void OnResize() { }
         /// <summary>IMGUI overlay, only for screens that run before the game's fonts exist.</summary>
         public virtual void OnGUI() { }
+        /// <summary>True when the scene draws across the whole frame (map, battle); otherwise its screen is the
+        /// centred 640 panel and the side strips may be filled by the display.</summary>
+        public virtual bool FullWidth => false;
     }
 
     /// <summary>
@@ -67,6 +70,7 @@ namespace Sango2.Boot
             catch (System.Exception e) { Debug.LogError("Opening game data failed: " + e); }
             if (Data == null) { Switch(new MissingDataScene()); return; }
             Sound.Attach(Data);
+            Game.Settings.Load();   // also applies the display options (portrait pack, upscaler)
             Switch(SceneFactory.First());
         }
 
@@ -89,6 +93,7 @@ namespace Sango2.Boot
                 Scene?.Tick(Mathf.Min(Time.unscaledDeltaTime, 0.1f));
             }
             catch (System.Exception e) { Debug.LogException(e); }
+            Display.FillSides = Game.Settings.SideFill && Scene != null && !Scene.FullWidth;
             Display.Present();
             Perf();
         }
