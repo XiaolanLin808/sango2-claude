@@ -81,9 +81,7 @@ namespace Sango2.Data
                     {
                         int tx = flipX ? dx + Width - 1 - (x + i) : dx + x + i;
                         if (tx < cx0 || tx >= cx1) continue;
-                        int c = d[p] | (d[p + 1] << 8);
-                        int r = ((c >> 11) & 31) * level >> 4, g = ((c >> 5) & 63) * level >> 4, b = (c & 31) * level >> 4;
-                        px[rowBase + tx] = (ushort)((r << 11) | (g << 5) | b);
+                        px[rowBase + tx] = Brightness.T(level, d[p] | (d[p + 1] << 8));
                     }
                 }
             }

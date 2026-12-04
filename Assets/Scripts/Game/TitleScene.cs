@@ -18,6 +18,7 @@ namespace Sango2.Game
 
         protected override void OnEnter()
         {
+            Gfx.PanelColour = 0x8F; Gfx.PanelMode = 1;      // 0x437DE7 msg 1
             Root.Sound.Play("SILENCE");
             Root.Sound.StopMusic();
             _main = new MainMenu(this);
@@ -189,8 +190,8 @@ namespace Sango2.Game
                     case Msg.CloseRequest: CloseWithSlide(4, 0, 0x28, 0); return;
                     case Msg.Draw:
                         _t.Bg = "MENU\\TITLEBG2";
-                        _t.G.Dim(CurX + 0x1C, CurY + 4, 0x78, 0x20);
-                        _t.G.Dim(CurX + 4, CurY + 0x30, 0xA6, 0xAE);
+                        _t.G.Panel(CurX + 0x1C, CurY + 4, 0x78, 0x20);
+                        _t.G.Panel(CurX + 4, CurY + 0x30, 0xA6, 0xAE);
                         _t.G.Draw("MENU\\C3_A", CurX, CurY);
                         return;
                     case Msg.Cancel:

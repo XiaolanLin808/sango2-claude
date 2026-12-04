@@ -16,7 +16,6 @@ namespace Sango2.Game
         protected Gfx G;
         internal Gfx Gx => G;
         protected MenuSystem Menus => Root.Menus;
-        int _fadeDir;               // -1 fading out, +1 fading in
         System.Action _afterFade;
 
         public override void Enter()
@@ -31,20 +30,42 @@ namespace Sango2.Game
 
         public override void Tick(float dt)
         {
+            if (_fadeOut)
+            {
+                // 0x46BEE0(0x40): levels 15..0 of the frozen frame, 64/1024 s each; nothing else runs.
+                _fadeT += dt;
+                int level = 15 - (int)(_fadeT * 1024f / FadeOutDelay);
+                if (level < 0)
+                {
+                    Root.Display.Brightness = 0;
+                    _fadeOut = false;
+                    var a = _afterFade; _afterFade = null; a?.Invoke();
+                }
+                else Root.Display.Brightness = level;
+                Render();
+                return;
+            }
             _acc += dt;
             int steps = 0;
             while (_acc >= Step && steps < 16)
             {
                 _acc -= Step; steps++;
-                StepFade();
-                if (_fadeDir < 0) continue;          // the original blocks during a fade-out
                 DeliverInput();
                 LogicTick();
                 Menus.Tick();
                 Menus.Frame++;
+                if (_fadeOut) { _acc = 0; break; }
             }
             if (steps == 16) _acc = 0;
             Render();
+            // 0x46B580: the next presents show levels 0, 2, ..., 14, then normal.
+            if (_fadeInLevel >= 0)
+            {
+                Root.Display.Brightness = _fadeInLevel;
+                _fadeInLevel += 2;
+                if (_fadeInLevel >= 16) _fadeInLevel = -1;
+            }
+            else Root.Display.Brightness = 16;
         }
 
         void DeliverInput()
@@ -62,29 +83,21 @@ namespace Sango2.Game
             if (e.Escape) Menus.Input(e, Msg.Key);
         }
 
-        void StepFade()
-        {
-            var d = Root.Display;
-            if (_fadeDir < 0)
-            {
-                d.Brightness -= 1;
-                if (d.Brightness <= 0) { d.Brightness = 0; _fadeDir = 0; var a = _afterFade; _afterFade = null; a?.Invoke(); }
-            }
-            else if (_fadeDir > 0)
-            {
-                d.Brightness += 2;
-                if (d.Brightness >= 16) { d.Brightness = 16; _fadeDir = 0; }
-            }
-        }
+        const float FadeOutDelay = 0x40;   // 1/1024 s per level step
+        bool _fadeOut;
+        float _fadeT;
+        int _fadeInLevel = -1;
 
-        /// <summary>Fade to black, then run <paramref name="then"/> (which usually changes screens) and fade back in.</summary>
+        /// <summary>Fade to black (0x46BEE0), then run <paramref name="then"/> (which usually changes screens) and fade back in.</summary>
         protected void FadeOutThen(System.Action then)
         {
-            _fadeDir = -1;
+            if (_fadeOut) return;
+            _fadeOut = true; _fadeT = 0; _fadeInLevel = -1;
             _afterFade = () => { then?.Invoke(); FadeIn(); };
         }
 
-        protected void FadeIn() { _fadeDir = 1; if (Root.Display.Brightness >= 16) Root.Display.Brightness = 0; }
+        /// <summary>Request a fade-in (0x46B580).</summary>
+        protected void FadeIn() { _fadeInLevel = 0; }
 
         public override void Exit() => Root.Display.Brightness = 16;
     }

@@ -35,6 +35,25 @@ namespace Sango2.Data
             return fb;
         }
 
+        /// <summary>
+        /// TEX loader 0x41D2D4: skip an 18-byte header, read 640×480 16-bit pixels, convert 1555 → 565 as
+        /// ((p &amp; 0xFFE0) &lt;&lt; 1 | p &amp; 0x1F) (green LSB 0, alpha dropped), and always flip vertically.
+        /// </summary>
+        public static ushort[] DecodeTex(byte[] d)
+        {
+            var o = new ushort[640 * 480];
+            if (d == null) return o;
+            for (int i = 0; i < 640 * 480; i++)
+            {
+                int p = 18 + i * 2;
+                if (p + 1 >= d.Length) break;
+                int c = d[p] | (d[p + 1] << 8);
+                int row = i / 640, col = i % 640;
+                o[(479 - row) * 640 + col] = (ushort)((((c & 0xFFE0) << 1) | (c & 0x1F)) & 0xFFFF);
+            }
+            return o;
+        }
+
         public struct Pcm { public float[] Samples; public int Channels; public int Rate; }
 
         /// <summary>RIFF/WAVE PCM 8- or 16-bit.</summary>

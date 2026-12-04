@@ -22,19 +22,19 @@ namespace Sango2.UI
         public Shp Shape(string name) => _root.Data.Shape(name);
 
         /// <summary>DrawShape (0x46B890): top-left at (x, y).</summary>
-        public void Draw(string shape, int x, int y)
-        {
-            var s = Shape(shape);
-            s?.Blit(Fb, OriginX + x, y);
-        }
+        public void Draw(string shape, int x, int y) => Draw(Shape(shape), x, y);
 
-        public void Draw(Shp s, int x, int y) => s?.Blit(Fb, OriginX + x, y);
+        /// <summary>DrawShape (0x46B890): the SHP hotspot is subtracted (SPEC_RENDER §2.2).</summary>
+        public void Draw(Shp s, int x, int y) => s?.Blit(Fb, OriginX + x - s.HotX, y - s.HotY, false, Level);
+
+        /// <summary>Brightness for subsequent draws (0x455E4A), 0..16.</summary>
+        public int Level = 16;
 
         /// <summary>
         /// DrawShape at a brightness level 0..16 (0x455E4A sets the level used by the next draws; 16 = normal).
         /// [I] per-channel scale level/16 until SPEC_RENDER gives the exact table at 0x4A25D0.
         /// </summary>
-        public void DrawLevel(string shape, int x, int y, int level) => Shape(shape)?.Blit(Fb, OriginX + x, y, false, level);
+        public void DrawLevel(string shape, int x, int y, int level) { int l = Level; Level = level; Draw(shape, x, y); Level = l; }
 
         readonly System.Collections.Generic.Stack<(int, int, int, int)> _clips = new System.Collections.Generic.Stack<(int, int, int, int)>();
 
@@ -80,5 +80,40 @@ namespace Sango2.UI
 
         public void Fill(int x, int y, int w, int h, ushort c) => Fb.FillRect(OriginX + x, y, w, h, c);
         public void Dim(int x, int y, int w, int h) => Fb.DimRect(OriginX + x, y, w, h);
+
+        /// <summary>Panel fill mode (DAT_004A648C): 0 solid, 1 50% tint, 2 palace texture, 3 map texture.</summary>
+        public static int PanelMode = 1;
+        /// <summary>Panel colour (DAT_0048CD2C), a raw RGB565 value (0x8F / 0x90).</summary>
+        public static ushort PanelColour = 0x8F;
+        /// <summary>The 640×480 texture for modes 2 and 3 (DAT_004A6490).</summary>
+        public static ushort[] PanelTex;
+
+        /// <summary>Panel fill 0x41D1E0 (SPEC_RENDER §4.5).</summary>
+        public void Panel(int x, int y, int w, int h)
+        {
+            switch (PanelMode)
+            {
+                case 1: Fb.TintRect(OriginX + x, y, w, h, Brightness.T(Level, PanelColour)); return;
+                case 2:
+                case 3:
+                {
+                    if (PanelTex == null) goto default;
+                    int x0 = System.Math.Max(Fb.ClipX0 - OriginX, x), y0 = System.Math.Max(Fb.ClipY0, y);
+                    int x1 = System.Math.Min(Fb.ClipX1 - OriginX, x + w), y1 = System.Math.Min(Fb.ClipY1, y + h);
+                    for (int py = y0; py < y1; py++)
+                        for (int px = x0; px < x1; px++)
+                        {
+                            int i = PanelMode == 2 ? py * 640 + px + 1 : (py - y) * 640 + (px - x) + 1;
+                            ushort c = i >= 0 && i < PanelTex.Length ? PanelTex[i] : (ushort)0;
+                            Fb.Pixels[py * Fb.Width + OriginX + px] = Brightness.T(Level, c);
+                        }
+                    return;
+                }
+                default: Fb.FillRect(OriginX + x, y, w, h, Brightness.T(Level, PanelColour)); return;
+            }
+        }
+
+        /// <summary>Loads a panel texture (0x41D2D4).</summary>
+        public void LoadPanelTex(string pakPath) => PanelTex = Media.DecodeTex(Data.Pak.Read(pakPath));
     }
 }

@@ -153,6 +153,20 @@ namespace Sango2.Tests
         }
 
         [Test]
+        public void Rng_MatchesTheSpecSequence()
+        {
+            // SPEC_AI §2 worked sequence from the exe's initial state (independent simulation of 0x450132's listing).
+            Rng.Reset();
+            Assert.AreEqual(0x4444440Bu, Rng.Next());
+            Assert.AreEqual(0xC40D1A59u, Rng.Next());
+            Assert.AreEqual(0xB8DA7548u, Rng.Next());
+            Assert.AreEqual(0x64A8ACF2u, Rng.A);
+            Assert.AreEqual(0x5431C856u, Rng.B);
+            Assert.AreEqual(0, Rng.Rand(0));
+            Assert.AreEqual(0x64A8ACF2u, Rng.A, "Rand(0) consumes no step");
+        }
+
+        [Test]
         public void Scenario_ReproducesDataQuirks()
         {
             using (var pak = OpenPak())

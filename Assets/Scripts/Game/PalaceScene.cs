@@ -18,7 +18,6 @@ namespace Sango2.Game
         protected override void OnEnter()
         {
             var st = Session.State;
-            Menus.Frame = 0;                                 // 0x468710 (exit) / counter reset
             st.BloodJoinScriptPending = false;               // 0x4A64B4 = 0
             FadeIn();                                        // 0x46B580
             YearEnd.Advance(st);                             // 0x4238AF
@@ -34,7 +33,15 @@ namespace Sango2.Game
             else if (c < 37) { n = 4; track = 0xC; }
             else { n = 5; track = 0xE; }
             _bg = $"POLICY\\PALAIS0{n}";
+            Gfx.PanelColour = 0x8F; Gfx.PanelMode = 2;      // 0x423973 msg 1
+            G.LoadPanelTex($"SHAPE\\POLICY\\PALAIS0{n}.TEX");
             Root.Sound.PlayMusic(track);
+        }
+
+        public override void Exit()
+        {
+            Menus.Frame = 0;   // 0x468710 on msg 2: the tick counter 0x4A79C4 is reset only when leaving the palace
+            base.Exit();
         }
 
         /// <summary>0x4238D9.</summary>
@@ -100,7 +107,7 @@ namespace Sango2.Game
                     int X = m.CurX, Y = m.CurY;
                     var st = Session.State;
                     var k = st.Player;
-                    g.Dim(X + 4, Y + 4, 0xB3, 0x127);           // panel fill (texture mode: SPEC_RENDER)
+                    g.Panel(X + 4, Y + 4, 0xB3, 0x127);           // panel fill (texture mode: SPEC_RENDER)
                     g.Draw("MENU\\D1B_B", X, Y);
                     if (k.Ruler?.Face != null) g.Draw(k.Ruler.Face, X + 11, Y + 9);
                     object[] v =
@@ -132,8 +139,8 @@ namespace Sango2.Game
                     case Msg.Create: Flags |= 2; SlideIn(-600, 0, 0x28, 0); return;
                     case Msg.Tick: Animate(ms); return;
                     case Msg.Draw:
-                        _p.G.Dim(CurX + 4, CurY + 4, 0x68, 0x1E);
-                        _p.G.Dim(CurX + 4, CurY + 0x2C, 0x68, 0xFF);
+                        _p.G.Panel(CurX + 4, CurY + 4, 0x68, 0x1E);
+                        _p.G.Panel(CurX + 4, CurY + 0x2C, 0x68, 0xFF);
                         _p.G.Draw("MENU\\D1B_A", CurX, CurY);
                         return;
                     case Msg.Key: if (ms.Event.Escape) return; break;          // [I] event flag 0x200000 = Esc

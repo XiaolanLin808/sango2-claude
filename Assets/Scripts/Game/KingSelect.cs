@@ -93,7 +93,7 @@ namespace Sango2.Game
                     }
                     case Msg.Draw:
                         _t.Bg = "MENU\\TITLEBG2";
-                        _t.G.Dim(CurX + 4, CurY + 4, 0x84, 0x145);
+                        _t.G.Panel(CurX + 4, CurY + 4, 0x84, 0x145);
                         _t.G.Draw("MENU\\C3_B1", CurX, CurY);
                         return;
                     case Msg.Activate:
@@ -170,8 +170,8 @@ namespace Sango2.Game
                     case Msg.Draw:
                     {
                         var g = _t.G;
-                        g.Dim(CurX + 4, CurY + 4, 0x84, 0x8B);
-                        g.Dim(CurX + 0x8C, CurY + 0x51, 0x1F0, 0x3E);
+                        g.Panel(CurX + 4, CurY + 4, 0x84, 0x8B);
+                        g.Panel(CurX + 0x8C, CurY + 0x51, 0x1F0, 0x3E);
                         g.Draw("MENU\\C3_B2", CurX, CurY);
                         var k = _t.Shown;
                         if (k == null) return;

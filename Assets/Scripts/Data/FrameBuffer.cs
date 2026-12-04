@@ -55,6 +55,19 @@ namespace Sango2.Data
             }
         }
 
+        /// <summary>TintRect (0x46B800, op 8): dst = Half(dst, colour &amp; 0xF7DE).</summary>
+        public void TintRect(int x, int y, int w, int h, ushort colour)
+        {
+            int x0 = Math.Max(ClipX0, x), y0 = Math.Max(ClipY0, y);
+            int x1 = Math.Min(ClipX1, x + w), y1 = Math.Min(ClipY1, y + h);
+            int c = colour & 0xF7DE;
+            for (int yy = y0; yy < y1; yy++)
+            {
+                int row = yy * Width;
+                for (int xx = x0; xx < x1; xx++) Pixels[row + xx] = Brightness.Half(Pixels[row + xx], c);
+            }
+        }
+
         public static ushort Rgb(int r, int g, int b) => (ushort)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
     }
 }
