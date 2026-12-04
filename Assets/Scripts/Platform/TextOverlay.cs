@@ -42,16 +42,8 @@ namespace Sango2.Platform
 
         public TextOverlay()
         {
-            _font = Font.CreateDynamicFontFromOSFont(OsFonts, 32);
+            _font = PickFont();
             if (_font == null) return;
-            // Without a CJK system font the glyphs would come out empty: keep the bitmap font then.
-            _font.RequestCharactersInTexture("国将", 64);
-            if (!_font.GetCharacterInfo('国', out var probe, 64) || probe.maxX - probe.minX < 8 || probe.maxY - probe.minY < 8)
-            {
-                Debug.LogWarning("[Sango2] no CJK system font; text stays bitmap");
-                _font = null; return;
-            }
-            Debug.Log($"[Sango2] text overlay: system font ok (国 {probe.maxX - probe.minX}x{probe.maxY - probe.minY} at 64)");
             _mat = new Material(Resources.Load<Shader>("Sango2Text")) { mainTexture = _font.material.mainTexture, renderQueue = 4001 };
             _mesh.MarkDynamic();
             _go = new GameObject("Text");
@@ -62,6 +54,41 @@ namespace Sango2.Platform
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
             _go.transform.position = new Vector3(0, 0, -1f);
+        }
+
+        // Simplified-only forms: a font without them (iOS falls back to a Japanese face when a name is not found)
+        // draws these as empty cells, while shared characters such as 国 look fine.
+        const string Probe = "传戏资测选头补检将国";
+
+        static bool HasSimplified(Font f)
+        {
+            f.RequestCharactersInTexture(Probe, 48);
+            foreach (char ch in Probe)
+                if (!f.GetCharacterInfo(ch, out var ci, 48) || ci.maxX - ci.minX < 16 || ci.maxY - ci.minY < 16) return false;
+            return true;
+        }
+
+        /// <summary>The first installed font that really has simplified Chinese, or null (text then stays bitmap).</summary>
+        static Font PickFont()
+        {
+            string[] installed;
+            try { installed = Font.GetOSInstalledFontNames(); } catch { installed = new string[0]; }
+            var cands = new List<string>(OsFonts);
+            foreach (var n in installed)
+                if ((n.Contains("PingFang") || n.Contains("SC") || n.Contains("GB") || n.Contains("Hei") || n.Contains("YaHei") || n.Contains("Song"))
+                    && !cands.Contains(n)) cands.Add(n);
+            Debug.Log("[Sango2] OS fonts (" + installed.Length + "): " + string.Join(", ", installed.Length > 80 ? installed[..80] : installed));
+            foreach (var n in cands)
+            {
+                if (installed.Length > 0 && System.Array.IndexOf(installed, n) < 0) continue;
+                var f = Font.CreateDynamicFontFromOSFont(n, 32);
+                if (f != null && HasSimplified(f)) { Debug.Log("[Sango2] text overlay font: " + n); return f; }
+                if (f != null) Debug.Log("[Sango2] font " + n + " lacks simplified Chinese");
+            }
+            var any = Font.CreateDynamicFontFromOSFont(OsFonts, 32);
+            if (any != null && HasSimplified(any)) { Debug.Log("[Sango2] text overlay font: OS fallback"); return any; }
+            Debug.LogWarning("[Sango2] no simplified-Chinese system font; text stays bitmap");
+            return null;
         }
 
         /// <summary>Width in screen pixels of <paramref name="s"/> at <paramref name="px"/>.</summary>
