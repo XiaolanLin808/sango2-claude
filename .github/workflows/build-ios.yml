@@ -38,17 +38,18 @@ jobs:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-          IOS_BUILD_NUMBER: ${{ github.run_number }}
         with:
           unityVersion: ${{ env.UNITY_VERSION }}
           targetPlatform: iOS
           buildMethod: Sango2Build.ExportIos
+          # Also export a Simulator project for the smoke test, in the same Unity run (one activation).
+          customParameters: -sango2Simulator -sango2BuildNumber ${{ github.run_number }}
       - name: Pack Xcode project
         # tar keeps symlinks and executable bits that upload-artifact would lose.
         run: |
           sudo chown -R "$(id -u):$(id -g)" Builds
-          test -d Builds/iOS
-          tar -czf xcode-project.tgz -C Builds iOS
+          test -d Builds/iOS && test -d Builds/iOS-sim
+          tar -czf xcode-project.tgz -C Builds iOS iOS-sim
           du -h xcode-project.tgz
       - uses: actions/upload-artifact@v4
         with:
@@ -95,6 +96,37 @@ jobs:
             echo
             echo "Sideload with AltStore / SideStore / Sideloadly / TrollStore, then copy Sango2.PAK (and MP3/) into the app's folder in the Files app."
           } >> "$GITHUB_STEP_SUMMARY"
+      # Smoke test: run the app in the iOS Simulator (landscape) and keep a screenshot plus the app's own
+      # log (Documents/sango2.log). No game data in CI, so the expected screen is the import screen.
+      - name: Simulator smoke test
+        run: |
+          set -euo pipefail
+          cd iOS-sim
+          PROJ=$(ls -d *.xcodeproj | head -n1)
+          xcodebuild -project "$PROJ" -scheme Unity-iPhone -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dds" \
+            CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=NO -quiet build
+          APP=$(ls -d "$RUNNER_TEMP"/dds/Build/Products/Release-iphonesimulator/*.app | head -n1)
+          BID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")
+          DEV=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          echo "device $DEV bundle $BID"
+          xcrun simctl boot "$DEV"
+          xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl install "$DEV" "$APP"
+          xcrun simctl launch "$DEV" "$BID"
+          sleep 25
+          mkdir -p "$GITHUB_WORKSPACE/smoke"
+          xcrun simctl io "$DEV" screenshot "$GITHUB_WORKSPACE/smoke/simulator.png"
+          DATA=$(xcrun simctl get_app_container "$DEV" "$BID" data)
+          cp "$DATA/Documents/sango2.log" "$GITHUB_WORKSPACE/smoke/" || echo "no sango2.log written"
+          xcrun simctl spawn "$DEV" log show --last 2m --predicate 'process == "Sango2"' --style compact > "$GITHUB_WORKSPACE/smoke/system.log" || true
+          cat "$GITHUB_WORKSPACE/smoke/sango2.log" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator-smoke
+          path: smoke/
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: sango2-unsigned-ipa

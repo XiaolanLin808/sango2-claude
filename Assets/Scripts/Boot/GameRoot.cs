@@ -53,6 +53,7 @@ namespace Sango2.Boot
             Sound = gameObject.AddComponent<Sango2.Audio.SoundSystem>();
             Display.Resized += () => Scene?.OnResize();
             DevCapture.InstallIfRequested(gameObject);
+            Debug.Log($"[Sango2] boot: frame {Display.Width}x{Display.Height}, data dir {Application.persistentDataPath}");
             TryOpenData();
         }
 
@@ -70,6 +71,7 @@ namespace Sango2.Boot
 
         public void Switch(GameScene next)
         {
+            Debug.Log("[Sango2] scene -> " + next.GetType().Name);
             Scene?.Exit();
             Scene = next;
             Scene.Attach(this);
@@ -78,12 +80,30 @@ namespace Sango2.Boot
 
         void Update()
         {
-            Pointer.Update(Display);
-            Scene?.Tick(Mathf.Min(Time.unscaledDeltaTime, 0.1f));
+            // One failing frame must not stop presentation (that shows up as a black screen on iOS).
+            try
+            {
+                Pointer.Update(Display);
+                Scene?.Tick(Mathf.Min(Time.unscaledDeltaTime, 0.1f));
+            }
+            catch (System.Exception e) { Debug.LogException(e); }
             Display.Present();
         }
 
-        void OnGUI() => Scene?.OnGUI();
+        GUIStyle _errStyle;
+
+        void OnGUI()
+        {
+            try { Scene?.OnGUI(); }
+            catch (System.Exception e) { Debug.LogException(e); }
+            // Last error on screen, so a device failure is visible without a debugger.
+            if (FileLog.LastError != null)
+            {
+                if (_errStyle == null) _errStyle = new GUIStyle(GUI.skin.label) { wordWrap = true, fontSize = Mathf.Max(12, Screen.height / 40) };
+                _errStyle.normal.textColor = Color.red;
+                GUI.Label(new Rect(10, 10, Screen.width - 20, Screen.height / 3f), "Error: " + FileLog.LastError, _errStyle);
+            }
+        }
 
         void OnApplicationFocus(bool focus)
         {

@@ -92,7 +92,8 @@ public static class Sango2Build
     public static void ExportIos()
     {
         Configure();
-        string build = Environment.GetEnvironmentVariable("IOS_BUILD_NUMBER");
+        // Options come as command-line arguments: game-ci runs Unity in Docker and does not forward arbitrary env vars.
+        string build = Arg("-sango2BuildNumber") ?? Environment.GetEnvironmentVariable("IOS_BUILD_NUMBER");
         if (!string.IsNullOrEmpty(build) && int.TryParse(build, out _)) PlayerSettings.iOS.buildNumber = build;
         PlayerSettings.iOS.sdkVersion = iOSSdkVersion.DeviceSDK;
         Run(new BuildPlayerOptions
@@ -102,6 +103,21 @@ public static class Sango2Build
             target = BuildTarget.iOS,
             options = BuildOptions.None
         });
+
+        // Simulator project for the CI smoke test (same Unity process, so no second license activation).
+        if (HasArg("-sango2Simulator") || Environment.GetEnvironmentVariable("IOS_SIMULATOR") == "1")
+        {
+            PlayerSettings.iOS.sdkVersion = iOSSdkVersion.SimulatorSDK;
+            PlayerSettings.iOS.simulatorSdkArchitecture = AppleMobileArchitectureSimulator.ARM64;   // GitHub macOS runners are Apple silicon
+            Run(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = "Builds/iOS-sim",
+                target = BuildTarget.iOS,
+                options = BuildOptions.None
+            });
+            PlayerSettings.iOS.sdkVersion = iOSSdkVersion.DeviceSDK;
+        }
     }
 
     [MenuItem("Sango2/Build Windows Test")]
@@ -116,6 +132,15 @@ public static class Sango2Build
             options = BuildOptions.None
         });
     }
+
+    static string Arg(string name)
+    {
+        var a = Environment.GetCommandLineArgs();
+        for (int i = 0; i < a.Length - 1; i++) if (a[i] == name) return a[i + 1];
+        return null;
+    }
+
+    static bool HasArg(string name) => Environment.GetCommandLineArgs().Contains(name);
 
     static void Run(BuildPlayerOptions o)
     {
