@@ -32,19 +32,17 @@ namespace Sango2.Game
     }
 
     /// <summary>
-    /// Game state 3 (descriptor 0x48CD50, handler 0x423973), entered after choosing a ruler. Ported next
-    /// from SPEC_STRATEGY_MAP.md; for now it shows which scenario and ruler were chosen.
+    /// Game state 1, the strategy map (descriptor 0x48CD58, handler 0x41B94A). Ported next from SPEC_STRATEGY_MAP.md.
     /// </summary>
-    sealed class PalaceScene : FixedStepScene
+    sealed class MapScene : FixedStepScene
     {
         protected override void OnEnter() => FadeIn();
         protected override void LogicTick() { }
 
         protected override void Render()
         {
-            G.Background("MENU\\TITLEBG2");
-            G.Text(20, 20, $"TIMES{Session.Times}.INI", Gfx.White, Gfx.Grey);
-            if (Session.Player != null) G.Text(20, 50, Session.Player.Name, Gfx.White, Gfx.Grey);
+            G.Fb.Clear(0);
+            G.Text(20, 20, $"MAP  year {Session.Scenario?.Year}  timer {Session.Scenario?.YearTimer}", Gfx.White, Gfx.Grey);
         }
     }
 }

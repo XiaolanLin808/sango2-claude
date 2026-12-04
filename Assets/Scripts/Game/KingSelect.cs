@@ -49,7 +49,10 @@ namespace Sango2.Game
             var sc = Session.Scenario;
             Session.Player = sc.KingByName(rulerName);
             if (Session.Player == null) throw new System.InvalidOperationException("ErrorMsg 60");
-            // _DAT_004A64FC = 1, DAT_004A64BC = 0, DAT_004A6444 = 1; then game state 0x48CD50 (handler 0x423973).
+            Session.State.YearEndPending = true;    // _DAT_004A64FC = 1
+            Session.State.AutonomyUsed = false;     // DAT_004A64BC = 0
+            Session.State.FirstPalace = true;       // DAT_004A6444 = 1
+            // Then game state 3 (descriptor 0x48CD50, handler 0x423973).
             // Leaving the title state fades out (0x437DE7 message 2).
             FadeOutThen(() => Root.Switch(new PalaceScene()));
         }
@@ -202,10 +205,10 @@ namespace Sango2.Game
         }
     }
 
-    /// <summary>The subset of sprintf the UI strings use: %d (0x46E3B0).</summary>
+    /// <summary>The subset of sprintf the UI strings use: %d and %s (0x46E3B0). Width digits are not supported yet.</summary>
     public static class Big5Printf
     {
-        public static byte[] Format(byte[] fmt, params int[] args)
+        public static byte[] Format(byte[] fmt, params object[] args)
         {
             var o = new System.Collections.Generic.List<byte>(fmt.Length + 8);
             int a = 0;
@@ -213,9 +216,11 @@ namespace Sango2.Game
             {
                 byte b = fmt[i];
                 if (b >= 0x81 && i + 1 < fmt.Length) { o.Add(b); o.Add(fmt[++i]); continue; }   // Big5 lead + trail
-                if (b == (byte)'%' && i + 1 < fmt.Length && fmt[i + 1] == (byte)'d')
+                if (b == (byte)'%' && i + 1 < fmt.Length && (fmt[i + 1] == (byte)'d' || fmt[i + 1] == (byte)'s'))
                 {
-                    o.AddRange(System.Text.Encoding.ASCII.GetBytes((a < args.Length ? args[a++] : 0).ToString()));
+                    var v = a < args.Length ? args[a++] : null;
+                    if (v is byte[] bytes) o.AddRange(bytes);
+                    else o.AddRange(System.Text.Encoding.ASCII.GetBytes((v ?? 0).ToString()));
                     i++;
                     continue;
                 }

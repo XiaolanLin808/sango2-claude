@@ -35,6 +35,7 @@ namespace Sango2.Game
                     if (_timer > 180) { _sub = -1; FadeOutThen(() => StartMenu()); }
                     break;
                 case 2:
+                    Model.Rng.Next();   // 0x437CE6: the title stirs the generator every tick
                     if (Menus.Current == _main)
                     {
                         if (_main.Selected != _lastSel) { _timer = 0; _lastSel = _main.Selected; }

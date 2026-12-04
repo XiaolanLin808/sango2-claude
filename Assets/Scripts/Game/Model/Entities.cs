@@ -111,14 +111,29 @@ namespace Sango2.Game.Model
         public override string ToString() => Big5.Show(Name);
     }
 
-    /// <summary>TROOP, pool 0x4A662C, 128 × 0x6C (only what the loader needs so far).</summary>
+    /// <summary>TROOP, pool 0x4A662C, 128 × 0x6C (SPEC_STRATEGY_MAP §7.3).</summary>
     public sealed class Troop
     {
         public int Slot;
-        public int Serial;
+        public int Serial;                       // +0x04 high word; 0 while free
+        public int Id => Slot | (Serial << 16);
         public King King;                        // +0x08
-        public readonly List<General> Members = new List<General>();   // +0x1C via gen+0xDF
+        public General Leader;                   // +0x0C
+        public General Strategist;               // +0x10
+        public readonly List<General> Members = new List<General>();   // +0x1C via gen+0xDF (head insert)
         public int Money;                        // +0x20
+        public int Immunity;                     // +0x24
+        public int X, Y;                         // +0x28 / +0x2C
+        public ushort State;                     // +0x30: 2 won, 4 lost, 0x20 halted
+        public short StateTimer;                 // +0x32
+        public short Losses;                     // +0x34
+        public short Skirmishes;                 // +0x36
+        public City Assaulting;                  // +0x38
+        public City Origin;                      // +0x3C
+        public City Dest;                        // +0x40
+        public City Next;                        // +0x44
+        public Path Path;                        // +0x48
+        public int PathPoints, PointFrom, PointTo, Forward;   // +0x4C .. +0x58
     }
 
     /// <summary>Path between two cities (0x4BD5C0, 0x14 bytes); undirected.</summary>

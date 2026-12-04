@@ -124,6 +124,35 @@ namespace Sango2.Tests
         }
 
         [Test]
+        public void YearEnd_AdvancesYearAndPaysIncomeAfterTheFirstPalace()
+        {
+            using (var pak = OpenPak())
+            {
+                var (sc, _) = Load(pak, 1);
+                var st = new Sango2.Game.GameState { Sc = sc, Player = sc.Kings[1], YearEndPending = true, FirstPalace = true };
+                int y0 = sc.Year;
+                var money0 = sc.Cities.Select(c => c.Money).ToArray();
+                Rng.Reset();
+                YearEnd.Advance(st);
+                Assert.AreEqual(y0 + 1, sc.Year, "the first palace already shows YEAR+1");
+                Assert.IsFalse(st.YearEndPending);
+                CollectionAssert.AreEqual(money0, sc.Cities.Select(c => c.Money).ToArray(), "no income in the first palace");
+                YearEnd.Advance(st);
+                Assert.AreEqual(y0 + 1, sc.Year, "nothing happens unless a year end is pending");
+
+                st.FirstPalace = false; st.YearEndPending = true;
+                YearEnd.Advance(st);
+                for (int i = 0; i < sc.Cities.Count; i++)
+                {
+                    var c = sc.Cities[i];
+                    int expect = c.Flags == 2 ? money0[i] : money0[i] + 2250 + c.Population * 75 / 10000;
+                    Assert.AreEqual(expect, c.Money, $"city {c.Id}");
+                }
+                Assert.IsTrue(sc.Generals.All(g => (g.Flags & 1) == 0 || g.Status == GenStatus.Employed), "acted bits are cleared; only new employment sets them");
+            }
+        }
+
+        [Test]
         public void Scenario_ReproducesDataQuirks()
         {
             using (var pak = OpenPak())

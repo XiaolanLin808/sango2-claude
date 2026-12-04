@@ -11,9 +11,10 @@ namespace Sango2.Game
     public static class Session
     {
         public static GameDb Db;
-        public static Scenario Scenario;
-        public static King Player;
-        public static King Bandit;
+        public static GameState State = new GameState();
+        public static Scenario Scenario { get => State.Sc; set => State.Sc = value; }
+        public static King Player { get => State.Player; set => State.Player = value; }
+        public static King Bandit { get => State.Bandit; set => State.Bandit = value; }
         public static int Times;
 
         // 盜賊
@@ -30,6 +31,7 @@ namespace Sango2.Game
         {
             EnsureDb(d);
             Times = times;
+            State = new GameState();
             var ini = SangoIni.Parse(d.Pak.Read($"TIMES{times}.INI"));
             Scenario = Scenario.Load(Db, ini, face => d.Pak.Contains(ShapeKey(face)));
             Bandit = Scenario.KingByName(BanditName);

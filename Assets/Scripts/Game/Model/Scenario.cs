@@ -35,7 +35,9 @@ namespace Sango2.Game.Model
         /// <summary>Resolves a face shape path; returns false if missing (the original then uses its default face).</summary>
         public System.Func<string, bool> FaceExists = _ => true;
 
-        public Scenario(GameDb db) { Db = db; }
+        public readonly TroopPool TroopPool;
+
+        public Scenario(GameDb db) { Db = db; TroopPool = new TroopPool(Troops); }
 
         // ---------------------------------------------------------------- lookups
 

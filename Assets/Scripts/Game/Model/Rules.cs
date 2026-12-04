@@ -47,6 +47,38 @@ namespace Sango2.Game.Model
             return v > 100 ? 100 : v;
         }
 
+        /// <summary>
+        /// 0x40F23C: one level. Caps rise; current soldiers are only clamped (infantry over the cap moves to cavalry);
+        /// max HP/MP keep their item bonus; current HP/MP do not change.
+        /// </summary>
+        public static void LevelUpOnce(General g)
+        {
+            int oHP = g.MaxHP, cHP = MaxHP(g), oMP = g.MaxMP, cMP = MaxMP(g);
+            g.Level++;
+            g.InfantryMax = (short)SoldiersA(g);
+            g.CavalryMax = (short)SoldiersB(g);
+            if (g.InfantryMax < g.Infantry) g.Cavalry += (short)(g.Infantry - g.InfantryMax);
+            if (g.Infantry > g.InfantryMax) g.Infantry = g.InfantryMax;
+            if (g.Cavalry > g.CavalryMax) g.Cavalry = g.CavalryMax;
+            g.MaxHP = (short)(MaxHP(g) + (oHP - cHP));
+            g.MaxMP = (short)(MaxMP(g) + (oMP - cMP));
+            LearnSkills(g, g.Level);
+        }
+
+        /// <summary>
+        /// 0x40F3C6: level up while possible. <paramref name="onLevel"/>(g, hpGain, mpGain) is called per level for the
+        /// player's generals when showMsg (the message box text is built by the UI).
+        /// </summary>
+        public static void LevelUp(General g, King player, bool showMsg, System.Action<General, int, int> onLevel)
+        {
+            while (CanLevelUp(g))
+            {
+                int hp0 = g.MaxHP, mp0 = g.MaxMP;
+                LevelUpOnce(g);
+                if (g.King == player && showMsg) onLevel?.Invoke(g, g.MaxHP - hp0, g.MaxMP - mp0);
+            }
+        }
+
         /// <summary>Learned skills for levels 1..level (0x40A183 / 0x40A227).</summary>
         public static void LearnSkills(General g, int level)
         {

@@ -1,0 +1,196 @@
+using Sango2.Data;
+using Sango2.Game.Model;
+using Sango2.UI;
+
+namespace Sango2.Game
+{
+    /// <summary>
+    /// Game state 3, the palace (descriptor 0x48CD50, handler 0x423973; SPEC_COMMANDS D1.11–D1.15).
+    /// Entered at the start of every year; left only through 內政終了 (or loading a game).
+    /// </summary>
+    public sealed class PalaceScene : FixedStepScene
+    {
+        OverviewMenu _overview;
+        CommandMenu _commands;
+        ConfirmDialog _confirm;
+        string _bg;
+
+        protected override void OnEnter()
+        {
+            var st = Session.State;
+            Menus.Frame = 0;                                 // 0x468710 (exit) / counter reset
+            st.BloodJoinScriptPending = false;               // 0x4A64B4 = 0
+            FadeIn();                                        // 0x46B580
+            YearEnd.Advance(st);                             // 0x4238AF
+            // RunScript(0, 52, 0): SmartScript VM not ported yet (SPEC_SCRIPT_VM).
+            _overview = new OverviewMenu(this);
+            _commands = new CommandMenu(this);
+            if (!st.BloodJoinScriptPending) OpenPalaceMenus();
+            int c = KingStats.CountCities(st.Player, 4);
+            int n, track;
+            if (c < 9) { n = 1; track = 0xD; }
+            else if (c < 18) { n = 2; track = 10; }
+            else if (c < 26) { n = 3; track = 0xB; }
+            else if (c < 37) { n = 4; track = 0xC; }
+            else { n = 5; track = 0xE; }
+            _bg = $"POLICY\\PALAIS0{n}";
+            Root.Sound.PlayMusic(track);
+        }
+
+        /// <summary>0x4238D9.</summary>
+        internal void OpenPalaceMenus() { Menus.Open(_overview); Menus.Open(_commands); }
+
+        /// <summary>0x423901: palace sub-commands slide both panels out first.</summary>
+        internal void ClosePalaceMenus()
+        {
+            Menus.Broadcast(_overview, Msg.CloseRequest);
+            Menus.Broadcast(_commands, Msg.CloseRequest);
+        }
+
+        protected override void LogicTick()
+        {
+            // 0x41F77F script tick (not ported); reopen the palace menus whenever nothing is open.
+            if (!Menus.Any) OpenPalaceMenus();
+        }
+
+        protected override void Render()
+        {
+            G.Background(_bg);
+            Menus.Draw();
+        }
+
+        /// <summary>0x427FD6 → 0x41BBF5: start the map year and switch to state 1.</summary>
+        void EndDomestic()
+        {
+            var sc = Session.Scenario;
+            if (sc.YearTimer == 0)
+            {
+                foreach (var k in sc.Kings) k.YearCounter = 0;
+                sc.YearTimer = 0xE10;
+            }
+            FadeOutThen(() => Root.Switch(new MapScene()));
+        }
+
+        /// <summary>Overview panel 0x48A340 (handler 0x423BAA, item 0x423C46).</summary>
+        sealed class OverviewMenu : Menu
+        {
+            readonly PalaceScene _p;
+            public OverviewMenu(PalaceScene p) : base(286, 88, 187, 303) { _p = p; Add(new Body(0, 0, 640, 480)); }
+
+            public override void Handle(int msg, MenuSystem ms)
+            {
+                switch (msg)
+                {
+                    case Msg.Create: Flags |= 2; SlideIn(600, 0, -0x28, 0); return;
+                    case Msg.Tick: Animate(ms); return;
+                    case Msg.CloseRequest: CloseWithSlide(4, 0, 0x28, 0); return;
+                }
+                base.Handle(msg, ms);
+            }
+
+            sealed class Body : MenuItem
+            {
+                public Body(int x, int y, int w, int h) : base(x, y, w, h) { }
+
+                public override void Handle(int msg, MenuSystem ms)
+                {
+                    if (msg != Msg.Draw) { base.Handle(msg, ms); return; }
+                    var m = (OverviewMenu)Parent;
+                    var g = m._p.G;
+                    int X = m.CurX, Y = m.CurY;
+                    var st = Session.State;
+                    var k = st.Player;
+                    g.Dim(X + 4, Y + 4, 0xB3, 0x127);           // panel fill (texture mode: SPEC_RENDER)
+                    g.Draw("MENU\\D1B_B", X, Y);
+                    if (k.Ruler?.Face != null) g.Draw(k.Ruler.Face, X + 11, Y + 9);
+                    object[] v =
+                    {
+                        st.Sc.Year, k.Ruler?.Name ?? System.Array.Empty<byte>(), KingStats.CountCities(k, 4), KingStats.CountCities(k, 2),
+                        KingStats.CountEmployed(k), KingStats.TotalSoldiers(k), KingStats.Money(k), KingStats.Population(k)
+                    };
+                    for (int i = 0; i < 8; i++)
+                        g.Text(X + 0x10, Y + 0x8C + 0x14 * i, Big5Printf.Format(ExeStrings.PalaceInfo[i], v[i]), Gfx.White, Gfx.Grey, 4);
+                }
+            }
+        }
+
+        /// <summary>Command menu 0x48A598 (handler 0x423F12): nine label items; right click and Esc do not cancel.</summary>
+        sealed class CommandMenu : Menu
+        {
+            readonly PalaceScene _p;
+
+            public CommandMenu(PalaceScene p) : base(167, 88, 112, 303)
+            {
+                _p = p;
+                for (int i = 0; i < 9; i++) Add(new Command(18, 50 + 28 * i, 100, 20, i));
+            }
+
+            public override void Handle(int msg, MenuSystem ms)
+            {
+                switch (msg)
+                {
+                    case Msg.Create: Flags |= 2; SlideIn(-600, 0, 0x28, 0); return;
+                    case Msg.Tick: Animate(ms); return;
+                    case Msg.Draw:
+                        _p.G.Dim(CurX + 4, CurY + 4, 0x68, 0x1E);
+                        _p.G.Dim(CurX + 4, CurY + 0x2C, 0x68, 0xFF);
+                        _p.G.Draw("MENU\\D1B_A", CurX, CurY);
+                        return;
+                    case Msg.Key: if (ms.Event.Escape) return; break;          // [I] event flag 0x200000 = Esc
+                    case Msg.Mouse: if (ms.Event.RightClick) return; break;     // event 0x20000 = right button
+                    case Msg.CloseRequest: CloseWithSlide(-4, 0, -0x28, 0); return;
+                }
+                base.Handle(msg, ms);
+            }
+
+            sealed class Command : MenuItem
+            {
+                public Command(int x, int y, int w, int h, int i) : base(x, y, w, h, i) { }
+
+                public override void Handle(int msg, MenuSystem ms)
+                {
+                    var m = (CommandMenu)Parent;
+                    var p = m._p;
+                    switch (msg)
+                    {
+                        case Msg.Draw:
+                        {
+                            // 0x41DEF3: clipped to the menu and the item; highlighted when selected.
+                            var r = ScreenRect;
+                            p.G.PushClip(m.CurX, m.CurY, m.W, m.H);
+                            p.G.PushClip(r.X, r.Y, r.W, r.H);
+                            bool hi = IsSelected;
+                            p.G.Text(r.X, r.Y, ExeStrings.PalaceCommands[Param], hi ? Gfx.Highlight : Gfx.White, hi ? Gfx.HighlightShadow : Gfx.Grey);
+                            p.G.PopClip(); p.G.PopClip();
+                            return;
+                        }
+                        case Msg.Activate:
+                            Activate(p, ms);
+                            return;
+                    }
+                    base.Handle(msg, ms);
+                }
+
+                void Activate(PalaceScene p, MenuSystem ms)
+                {
+                    switch (Param)
+                    {
+                        case 8:   // 內政終了 0x427FE0
+                        {
+                            p.Root.Sound.Play("ACCEPT");
+                            var d = p._confirm = p._confirm ?? new ConfirmDialog(p.G, n => p.Root.Sound.Play(n));
+                            ms.Open(d);
+                            d.OnYes = p.EndDomestic;
+                            d.MoveTo(190, 400);
+                            return;
+                        }
+                        default:
+                            // 自治施行 / 搜索 / 開發 / 使用物品 / 武將資料 / 勢力地圖 / 進度存檔 / 進度讀取: being ported.
+                            p.Root.Sound.Play("ACCEPT");
+                            return;
+                    }
+                }
+            }
+        }
+    }
+}
