@@ -18,6 +18,7 @@ namespace Sango2.Platform
         public static bool WarPrep;
         /// <summary><c>-sango2-battletime N</c>: start battles with N ticks on the clock instead of 11880.</summary>
         public static int BattleTime;
+        public static bool Charge;   // -sango2-charge: every battle group starts on order 1 (advance)
         public static (float t, int x, int y)[] Clicks = Array.Empty<(float, int, int)>();
 
         public static void InstallIfRequested(GameObject host)
@@ -25,6 +26,7 @@ namespace Sango2.Platform
 #if !UNITY_IOS || UNITY_EDITOR
             var args = Environment.GetCommandLineArgs();
             for (int i = 0; i < args.Length; i++) if (args[i] == "-sango2-warprep") WarPrep = true;
+            for (int i = 0; i < args.Length; i++) if (args[i] == "-sango2-charge") Charge = true;
             for (int i = 0; i + 1 < args.Length; i++) if (args[i] == "-sango2-battletime") int.TryParse(args[i + 1], out BattleTime);
             for (int i = 0; i < args.Length - 1; i++)
             {

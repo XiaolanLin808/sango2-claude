@@ -133,6 +133,12 @@ namespace Sango2.Game.Engine
         public Obj Target;           // +0x88
         public short Field66 = -1;   // +0x66
         public readonly int[] Words = new int[3];   // +0x9C..+0xA4
+        // battle combat types 3/4/0xC/0x10 (SPEC_BATTLE OBJ2): the same offsets mean other things there
+        public int R68;              // +0x68 bit 1 parry after attack, bit 4 pushed forward
+        public int R88, R8C, R90;    // +0x88 last anim-advance frame / horse heading, +0x8C fading / horse angle, +0x90 fade countdown
+        public int R94;              // +0x94 soldier crit flag / general attack parameter
+        public Frame Ground0, Death0; // +0x3C corpse frame delta, kept as the two list heads [I]
+        public object Ref74;         // +0x74 as a pointer: a projectile's shooter Unit
         internal Obj NextNode;
         public bool Live => Magic == 0x1234;
     }
@@ -376,6 +382,7 @@ namespace Sango2.Game.Engine
             o.Handler = Resolve(def);
             o.Created = Now(); o.Def = def; o.User = null; Array.Clear(o.UserData, 0, 9); o.AnimCounter = 0;
             o.FadeParams = o.FadeAcc = o.FadePeriod = o.Shrink = o.HitScript = 0; o.Target = null; o.Field66 = -1; Array.Clear(o.Words, 0, 3);
+            o.R68 = o.R88 = o.R8C = o.R90 = o.R94 = 0; o.Ground0 = o.Death0 = null; o.Ref74 = null;
             o.Handler(o, OM.Allocate, 0);
             return o;
         }
@@ -448,6 +455,45 @@ namespace Sango2.Game.Engine
         }
 
         // ---- movement and collision --------------------------------------------------------------------------
+
+        /// <summary>0x4684D0: float32 length of a 16.16 vector, back in 16.16.</summary>
+        public static int VecLen(int a, int b, int c)
+        {
+            float x = a / 65536f, y = b / 65536f, z = c / 65536f;
+            return (int)((float)Math.Sqrt(x * x + y * y + z * z) * 65536f);
+        }
+
+        /// <summary>0x4228B3: slow the velocity by Friction along its direction; an axis that would flip stops.</summary>
+        public static void ApplyFriction(Obj o)
+        {
+            int fr = o.Friction, fx, fy, fz;
+            int d = VecLen(o.Vx, o.Vy, o.Vz);
+            if (d != 0) { fx = (int)((double)o.Vx / d * fr); fy = (int)((double)o.Vy / d * fr); fz = (int)((double)o.Vz / d * fr); }
+            else fx = fy = fz = Math.Sign(fr);
+            o.Vx = Decel(o.Vx, fx); o.Vy = Decel(o.Vy, fy); o.Vz = Decel(o.Vz, fz);
+        }
+
+        static int Decel(int v, int f)
+        {
+            int s = Math.Sign(v); v -= f;
+            return s != 0 && Math.Sign(v) != s ? 0 : v;
+        }
+
+        /// <summary>0x422AB1: the generic physics object (msg 2 moves, gravity, anim, lifetime; msg 3 destroys).</summary>
+        public static int PhysTick(Obj o, int msg)
+        {
+            if (msg == OM.Tick)
+            {
+                o.X += o.Vx; o.Y += o.Vy; o.Z += o.Vz;
+                if ((o.Friction != 0 && (o.Vx != 0 || o.Vy != 0 || o.Vz != 0)) || o.Friction < 0) ApplyFriction(o);
+                if (((o.Flags & OF.NoGravity) == 0 || o.Gravity != 0) && o.Z > 0) o.Vz -= 2 * (o.Gravity != 0 ? o.Gravity : 0xA000);
+                else if (o.Z < 0) { o.Z = 0; o.Vz = 0; }
+                AnimTick(o);
+                if (o.Life != 0 && --o.Life == 0) { Free(o); return 0; }
+            }
+            else if (msg == OM.Remove) Free(o);
+            return 1;
+        }
 
         /// <summary>0x422443.</summary>
         public static void Translate(Obj o, int dx, int dy, int dz) { o.X += dx; o.Y += dy; o.Z += dz; }

@@ -134,27 +134,19 @@ namespace Sango2.Game.Battle.Engine
         struct Item { public Obj O; public Shp S; public int X, Y, Sx, Sy, Depth, Seq; }
         static readonly List<Item> _items = new List<Item>();
 
-        /// <summary>0x4402D9 → 0x43FF4E: every visible object, back to front by depth. Blend variants are Task 4.</summary>
+        static GameData _data;
+        static int _seq;
+
+        /// <summary>0x4402D9: every visible object, back to front by depth. Blend variants are Task 4.</summary>
         public static void DrawObjects(FrameBuffer fb, int originX, GameData data, int bgLevel)
         {
             _items.Clear();
-            int seq = 0;
+            _data = data; _seq = 0;
             foreach (var o in Objects.Snapshot())
             {
                 if (!o.Live || (o.Flags & 0x80) != 0) continue;
                 if (o.Handler(o, OM.Draw, 0) == OM.Drawn) continue;
-                Project(o.X, o.Y, o.Z, out int rx, out int ry, out int scale);
-                if (rx < -0x60 || rx > 0x2E0 || ry < 0 || ry > 0x2D0) continue;
-                if ((o.Flags & OF.BigShape) != 0) o.ScaleX = o.ScaleY = 0xBD00;
-                int sx = scale, sy = scale;
-                if (o.ScaleX != 0x10000) sx = (int)((double)scale * o.ScaleX / 65536.0f);
-                if (o.ScaleY != 0x10000) sy = (int)((double)scale * o.ScaleY / 65536.0f);
-                var shape = o.ShapeOverride ?? o.Frame?.Shape(data);
-                if (shape == null) continue;
-                int depth = Math.Max(1, 0x400 - ((o.Y >> 17) + 0x80));
-                if (o.Field66 != -1) depth = o.Field66;
-                int fx = o.Dir == 0 ? -sx : sx;
-                _items.Add(new Item { O = o, S = shape, X = rx, Y = ry, Sx = fx, Sy = sy, Depth = depth, Seq = seq++ });
+                Submit(o, null, o.Z);
             }
             _items.Sort((a, b) => a.Depth != b.Depth ? a.Depth.CompareTo(b.Depth) : a.Seq.CompareTo(b.Seq));
             foreach (var it in _items)
@@ -163,5 +155,25 @@ namespace Sango2.Game.Battle.Engine
                 it.S.BlitScaled(fb, originX + it.X, it.Y, it.Sx, it.Sy, level);
             }
         }
+
+        /// <summary>0x43FF4E DrawObject: queue o with an optional shape (the +0x70 override) and z.</summary>
+        public static void Submit(Obj o, Shp shapeOverride, int z)
+        {
+            Project(o.X, o.Y, z, out int rx, out int ry, out int scale);
+            if (rx < -0x60 || rx > 0x2E0 || ry < 0 || ry > 0x2D0) return;
+            if ((o.Flags & OF.BigShape) != 0) o.ScaleX = o.ScaleY = 0xBD00;
+            int sx = scale, sy = scale;
+            if (o.ScaleX != 0x10000) sx = (int)((double)scale * o.ScaleX / 65536.0f);
+            if (o.ScaleY != 0x10000) sy = (int)((double)scale * o.ScaleY / 65536.0f);
+            var shape = shapeOverride ?? o.ShapeOverride ?? o.Frame?.Shape(_data);
+            if (shape == null) return;
+            int depth = Math.Max(1, 0x400 - ((o.Y >> 17) + 0x80));
+            if (o.Field66 != -1) depth = o.Field66;
+            int fx = o.Dir == 0 ? -sx : sx;
+            _items.Add(new Item { O = o, S = shape, X = rx, Y = ry, Sx = fx, Sy = sy, Depth = depth, Seq = _seq++ });
+        }
+
+        /// <summary>The frame data the draw pass resolves shapes with.</summary>
+        public static GameData Data => _data;
     }
 }

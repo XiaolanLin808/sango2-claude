@@ -33,6 +33,9 @@ namespace Sango2.Game.Battle
                 _defsLoaded = true;
             }
             Objects.Data = d;
+            CombatObjects.Register();
+            AttachmentObjects.Register();
+            CombatObjects.Sound3D = (o, n) => Root.Sound.Play(n);   // 0x469900 [I] no panning
             Objects.FreeAll();                                       // [I] nothing of the previous state survives
             Battlefield.FrameCounter = () => Menus.Frame;            // 0x4A79C4
             Script.Natives.Ensure(d, Root.Sound.Play);
@@ -45,6 +48,8 @@ namespace Sango2.Game.Battle
             BattleState.Enter();
             if (Platform.DevCapture.BattleTime > 0) BattleState.TimeLeft = Platform.DevCapture.BattleTime;
             Init();
+            if (Platform.DevCapture.Charge)
+                foreach (var sd in new[] { Battlefield.Side0, Battlefield.Side1 }) Battlefield.SetGroupOrder(sd, 0x100, 1);
             Battlefield.RunScript(null, 0x37, 0);                    // EnterBattle
             FadeIn();                                                // 0x46B580
         }
