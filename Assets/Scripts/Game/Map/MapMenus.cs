@@ -180,7 +180,7 @@ namespace Sango2.Game.Map
                 ms.Broadcast(_panel, Msg.SlideAway); ms.Broadcast(this, Msg.SlideAway);   // 0x40E578
                 return;
             }
-            UnityEngine.Debug.Log("[Map] city command not ported yet: " + k);
+            UnityEngine.Debug.Log("[Map] unknown city command: " + k);
         }
 
         public override void Handle(int msg, MenuSystem ms)

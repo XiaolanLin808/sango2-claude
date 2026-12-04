@@ -199,7 +199,7 @@ namespace Sango2.Game.Map
                             else if (k == 1) PalaceCommands.OpenFinder(G, Menus, FinderPick);   // 0x41EFB4
                             else if (k == 2) Menus.Open(new SaveMenus.SlotMenu(G, n => Root.Sound.Play(n), false) { OnLoad = LoadSlot });   // 0x41F3A1
                             else if (k == 3) Menus.Open(new SaveMenus.SlotMenu(G, n => Root.Sound.Play(n), true));                         // 0x41F426
-                            else Debug.Log("[Map] system menu item not ported yet: " + k);
+                            else Debug.Log("[Map] unknown system menu item: " + k);
                         });
                     Menus.Open(_system);
                     _system.MoveTo(System.Math.Min(mx, 466), System.Math.Min(my, 254));
