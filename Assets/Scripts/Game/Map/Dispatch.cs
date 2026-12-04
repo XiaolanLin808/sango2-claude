@@ -446,7 +446,7 @@ namespace Sango2.Game.Map
             {
                 _d = d;
                 Add(new Rows(d, 0x24, 0x23, 0x208, 0xE4));
-                Add(new Header(d._g, 0x46, 0x0C, 0x22C, 0x14, ExeStrings.DispatchHeader, DispatchCols));
+                Add(new ColumnHeader(d._g, 0x46, 0x0C, 0x22C, 0x14, ExeStrings.DispatchHeader, DispatchCols));
                 Add(new ListScrollBarItem(d._g, 5, 5, 0x12, 0xFD) { Flags = 1 });
             }
 
@@ -609,7 +609,7 @@ namespace Sango2.Game.Map
         {
             G = g; _shape = shape;
             Add(new Grid(g, 8, 0x50, 0x163, 0x7A));
-            Add(new Header(g, 8, 0x3A, 0x22C, 0x14, ExeStrings.GridHeader, Cols));
+            Add(new ColumnHeader(g, 8, 0x3A, 0x22C, 0x14, ExeStrings.GridHeader, Cols));
             Add(new ListScrollBarItem(g, 0x186, 0x32, 0x12, 0xA5) { Flags = 1 });
         }
 
@@ -685,10 +685,10 @@ namespace Sango2.Game.Map
     }
 
     /// <summary>Column header (0x414090 / 0x415708): draws the header in font 4, a left click sorts by the column under it.</summary>
-    sealed class Header : MenuItem
+    sealed class ColumnHeader : MenuItem
     {
         readonly Gfx _g; readonly byte[] _text; readonly int[,] _cols;
-        public Header(Gfx g, int x, int y, int w, int h, byte[] text, int[,] cols) : base(x, y, w, h) { _g = g; _text = text; _cols = cols; }
+        public ColumnHeader(Gfx g, int x, int y, int w, int h, byte[] text, int[,] cols) : base(x, y, w, h) { _g = g; _text = text; _cols = cols; }
 
         public override void Handle(int msg, MenuSystem ms)
         {

@@ -128,6 +128,7 @@ namespace Sango2.Game.Map
         static bool Dbg => (MapWorld.CheatFlags & 1) != 0;
 
         public Dispatch Dispatch;
+        public Recruit Recruit;
 
         public CityMenu(Gfx g, CityPanel panel, System.Action<string> sound) : base(167, 24, 112, 207)
         {
@@ -154,6 +155,7 @@ namespace Sango2.Game.Map
         void Activate(int k, MenuSystem ms)
         {
             if (k == 0) { Dispatch.Open(ms); return; }
+            if (k == 1) { Recruit.Open(ms); return; }
             _sound("ACCEPT");
             if (k == 5)
             {

@@ -286,7 +286,7 @@ namespace Sango2.Game.Map
             {
                 _u = u;
                 Add(new Rows(u._g, 8, 0x50, 0x163, 0x7A));
-                Add(new Header(u._g, 0x30, 0x3A, 0x22C, 0x14, ExeStrings.GridHeader, Cols));
+                Add(new ColumnHeader(u._g, 0x30, 0x3A, 0x22C, 0x14, ExeStrings.GridHeader, Cols));
                 var ok = Add(new ImageButton(u._g, 0x70, 0xE6, 0x57, 0x25, "MENU\\BUTTON06A", "MENU\\BUTTON06B", "MENU\\BUTTON06A"));
                 ok.Enabled = () => Marked() >= 1;
                 ok.OnActivate = Confirm;

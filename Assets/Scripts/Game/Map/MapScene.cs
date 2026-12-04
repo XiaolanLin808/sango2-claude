@@ -246,6 +246,7 @@ namespace Sango2.Game.Map
                 _cityMenu = new CityMenu(G, _cityPanel, n => Root.Sound.Play(n));
                 _prompt = new DestinationPrompt(G, PickTarget);
                 _cityMenu.Dispatch = new Dispatch(G, n => Root.Sound.Play(n), _cityPanel, _cityMenu, () => _prompt);
+                _cityMenu.Recruit = new Recruit(G, n => Root.Sound.Play(n), _cityPanel, _cityMenu);
             }
         }
         readonly List<Troop> _hitTroops = new List<Troop>();
