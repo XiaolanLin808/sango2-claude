@@ -46,7 +46,7 @@ namespace Sango2.Game.Battle
 
         public static Action<General, byte[]> Message = (g, t) => { };   // 0x4347B6 channel 0, face of g
         public static Func<bool> MessagesBusy = () => false;              // 0x43451F
-        public static Action<int, int> RunScript = (id, arg) => { };    // 0x41F740 (VM not ported)
+        public static Action<int, int> RunScript = (id, arg) => Script.Vm.Run(0, id, arg);    // 0x41F740
 
         /// <summary>0x446A90: a new war is starting (map side).</summary>
         public static void Begin()
@@ -145,6 +145,8 @@ namespace Sango2.Game.Battle
             if (AnyAvailable(P) && AnyAvailable(E))
             {
                 // script vars 0x4A6894..9C = DuelP.gen, DuelE.gen, DuelP.gen.king.ruler; between-duel script 6
+                Script.Vm.G[7] = Script.Val.Ref(DuelP.Gen); Script.Vm.G[8] = Script.Val.Ref(DuelE.Gen);
+                Script.Vm.G[9] = Script.Val.Ref(DuelP.Gen?.King?.Ruler);
                 RunScript(6, r);
                 AiPick();
                 return;

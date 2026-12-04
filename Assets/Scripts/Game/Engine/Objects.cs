@@ -124,6 +124,15 @@ namespace Sango2.Game.Engine
         public object User;          // +0x84 (Troop* on the map)
         public readonly int[] UserData = new int[9];
         public int AnimCounter;      // +0x8C (user data slot 2)
+        // Script effect objects (SPEC_SCRIPT_VM §6.0/§8); same offsets as above in the original, kept apart here.
+        public int FadeParams;       // +0x8C a<<16|b
+        public int FadeAcc;          // +0x90 16.16
+        public int FadePeriod;       // +0x50
+        public int Shrink;           // +0x94
+        public int HitScript;        // +0x98
+        public Obj Target;           // +0x88
+        public short Field66 = -1;   // +0x66
+        public readonly int[] Words = new int[3];   // +0x9C..+0xA4
         internal Obj NextNode;
         public bool Live => Magic == 0x1234;
     }
@@ -366,6 +375,7 @@ namespace Sango2.Game.Engine
             o.Ticks = o.Frame.Duration;
             o.Handler = Resolve(def);
             o.Created = Now(); o.Def = def; o.User = null; Array.Clear(o.UserData, 0, 9); o.AnimCounter = 0;
+            o.FadeParams = o.FadeAcc = o.FadePeriod = o.Shrink = o.HitScript = 0; o.Target = null; o.Field66 = -1; Array.Clear(o.Words, 0, 3);
             o.Handler(o, OM.Allocate, 0);
             return o;
         }

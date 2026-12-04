@@ -20,8 +20,36 @@ namespace Sango2.Game
         // 盜賊
         static readonly byte[] BanditName = { 0xB5, 0x73, 0xB8, 0xE9 };
 
+        public static GameData Data;
+        static byte[][] _msg;
+
+        /// <summary>MESSAGE.INI table DAT_004A64D4 (0x42FB76): MSGnnn for nnn &lt; 1000; backslash-n becomes 0x0A, backslash-t 8 spaces.</summary>
+        public static byte[] Message(int id)
+        {
+            if (_msg == null)
+            {
+                _msg = new byte[1000][];
+                var sec = Data == null ? null : SangoIni.Parse(Data.Pak.Read("MESSAGE.INI")).First("MESSAGE");
+                for (int i = 0; i < 1000 && sec != null; i++)
+                {
+                    var v = sec.Get($"MSG{i:000}");
+                    if (v == null) continue;
+                    var o = new System.Collections.Generic.List<byte>(v.Length);
+                    for (int k = 0; k < v.Length; k++)
+                    {
+                        if (v[k] == (byte)92 && k + 1 < v.Length && v[k + 1] == (byte)'n') { o.Add(10); k++; }
+                        else if (v[k] == (byte)92 && k + 1 < v.Length && v[k + 1] == (byte)'t') { for (int j = 0; j < 8; j++) o.Add(32); k++; }
+                        else o.Add(v[k]);
+                    }
+                    _msg[i] = o.ToArray();
+                }
+            }
+            return id >= 0 && id < 1000 ? _msg[id] : null;
+        }
+
         public static void EnsureDb(GameData d)
         {
+            Data = d;
             if (Db != null) return;
             Db = GameDb.Load(SangoIni.Parse(d.Pak.Read("SANGO.INI")), SangoIni.Parse(d.Pak.Read("MAGIC.INI")));
         }

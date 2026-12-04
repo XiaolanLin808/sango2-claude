@@ -40,3 +40,9 @@ sysinfo.txt
 # Unity license files
 *.ulf
 *.alf
+
+# local build/test output
+/build.log
+/tests.log
+/tests.xml
+/.superpowers/

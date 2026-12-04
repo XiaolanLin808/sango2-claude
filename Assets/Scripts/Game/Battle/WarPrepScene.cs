@@ -31,6 +31,7 @@ namespace Sango2.Game.Battle
             _main = new MainPanel(this); _orders = new OrdersMenu(this);
             _barP = new SideBar(this, true); _barE = new SideBar(this, false);
             Menus.Open(_main); Menus.Open(_orders); Menus.Open(_barP); Menus.Open(_barE);
+            Script.Natives.Ensure(Root.Data, Root.Sound.Play);
             War.Setup();
             if (War.Phase != 4) { _barE.Sync(); _barP.Sync(); }
             War.RunScript(0x36, 0);
@@ -40,9 +41,11 @@ namespace Sango2.Game.Battle
 
         protected override void LogicTick()
         {
-            // 0x41F77F script tick (VM not ported), then input (base), messages, menus.
+            Script.Vm.Tick();   // 0x41F77F, then input (base), messages, menus
             Messages.Drain();
         }
+
+        public override void Exit() { Script.Vm.KillAll(); base.Exit(); }
 
         protected override void Render()
         {
@@ -516,18 +519,25 @@ namespace Sango2.Game.Battle
                 if (_firstPrompt) { _firstPrompt = false; War.Message(_speaker, ExeStrings.CaptureAsk); }
             }
 
-            // Scripts 0x48 / 0x46 / 0x47 finish through builtins 0x420B12 / 0x420AFE / 0x420B08. The VM is not
-            // ported: the completion runs at once (the script's own dialogue is skipped).
-            void Persuade()                   // 0x44EC10 → 0x44EBE2
+            // Scripts 0x48 / 0x46 / 0x47 (YieldGeneral / KillGeneral / FreeGeneral) play the dialogue, then finish
+            // through builtins 0x420B12 / 0x420AFE / 0x420B08. G[7] = player ruler, G[8] = captive.
+            void RunCaptive(int id, int arg, Action done)
             {
-                _lock = 0x1000;
-                War.RunScript(0x48, _success ? 1 : 0);
-                if (_success) { Cs.Slots[_slot].State = 6; Next(); }
-                _lock = 6;
+                _lock = 0x1000;                                                    // 0x44E9A4
+                Script.Vm.G[7] = Script.Val.Ref(Session.State.Player?.Ruler);
+                Script.Vm.G[8] = Script.Val.Ref(_captive);
+                Script.Natives.CaptiveYield = Script.Natives.CaptiveKill = Script.Natives.CaptiveFree = done;
+                if (!Script.Vm.Run(0, id, arg)) done();
             }
 
-            void Behead() { _lock = 0x1000; War.RunScript(0x46, 0); Cs.Slots[_slot].State = 5; Next(); _lock = 6; }    // 0x44ECE7 → 0x44ECC2
-            void Release() { _lock = 0x1000; War.RunScript(0x47, 0); Cs.Slots[_slot].State = 2; Next(); _lock = 6; }   // 0x44EDD9 → 0x44EDB4
+            void Persuade() => RunCaptive(0x48, _success ? 1 : 0, () =>             // 0x44EC10 → 0x44EBE2
+            {
+                if (_success) { Cs.Slots[_slot].State = 6; Next(); }
+                _lock = 6;
+            });
+
+            void Behead() => RunCaptive(0x46, 0, () => { Cs.Slots[_slot].State = 5; Next(); _lock = 6; });    // 0x44ECE7 → 0x44ECC2
+            void Release() => RunCaptive(0x47, 0, () => { Cs.Slots[_slot].State = 2; Next(); _lock = 6; });   // 0x44EDD9 → 0x44EDB4
 
             void Confirm(MenuSystem ms, Action yes)
             {

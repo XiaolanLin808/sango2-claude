@@ -57,7 +57,8 @@ namespace Sango2.Game.Map
                 St.FirstPalace = false;
             }
             if (Platform.DevCapture.WarPrep && !_devWar) { _devWar = true; DevWar(); }
-            // RunScript(0, 0x35): SmartScript VM not ported yet.
+            Script.Natives.Ensure(Root.Data, Root.Sound.Play);
+            Script.Vm.Run(0, 0x35);                                  // EnterMapmode
             Objects.Touch = MapWorld.Touch;
             FadeIn();
             Root.Sound.PlayMusic(St.Player.Select);
@@ -88,6 +89,7 @@ namespace Sango2.Game.Map
         {
             MapWorld.Leave();
             Objects.Touch = null;
+            Script.Vm.KillAll();                                     // 0x41F8BE
             base.Exit();
         }
 
@@ -95,10 +97,10 @@ namespace Sango2.Game.Map
 
         protected override void LogicTick()
         {
+            Script.Vm.Tick();                                        // 0x41F77F (both branches)
             if (!Menus.Any && MapWorld.ExitReq == 0)
             {
                 Encounters.Count = 0;
-                // 1 ScriptsTick: VM not ported
                 Objects.Broadcast(OM.Tick);
                 MapWorld.KingsAi();
                 MapWorld.CitiesTick();

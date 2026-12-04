@@ -21,7 +21,8 @@ namespace Sango2.Game
             st.BloodJoinScriptPending = false;               // 0x4A64B4 = 0
             FadeIn();                                        // 0x46B580
             YearEnd.Advance(st);                             // 0x4238AF
-            // RunScript(0, 52, 0): SmartScript VM not ported yet (SPEC_SCRIPT_VM).
+            Script.Natives.Ensure(Root.Data, Root.Sound.Play);
+            Script.Vm.Run(0, 52);                                    // EnterPolicy
             _overview = new OverviewMenu(this);
             _commands = new CommandMenu(this);
             if (!st.BloodJoinScriptPending) OpenPalaceMenus();
@@ -40,6 +41,7 @@ namespace Sango2.Game
 
         public override void Exit()
         {
+            Script.Vm.KillAll();
             Menus.Frame = 0;   // 0x468710 on msg 2: the tick counter 0x4A79C4 is reset only when leaving the palace
             base.Exit();
         }
@@ -56,7 +58,8 @@ namespace Sango2.Game
 
         protected override void LogicTick()
         {
-            // 0x41F77F script tick (not ported); reopen the palace menus whenever nothing is open.
+            Script.Vm.Tick();                                        // 0x41F77F
+            // reopen the palace menus whenever nothing is open
             Messages.Drain();
             if (!Menus.Any) OpenPalaceMenus();
         }

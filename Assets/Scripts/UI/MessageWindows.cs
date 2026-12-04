@@ -331,6 +331,15 @@ namespace Sango2.UI
 
         public static bool SlotBusy(int slot) => slot >= 0 && slot < 5 && Obj[slot].Busy;
 
+        /// <summary>Dialog vtable+0x20 (0x434B62): %S n% source line i of a window (not cleared by Reset).</summary>
+        public static void SetStr(int slot, int i, byte[] s)
+        {
+            if (slot < 0 || slot >= 5 || i < 0 || i >= 10 || s == null) return;
+            int n = System.Math.Min(s.Length, 0x80);
+            var b = new byte[n]; System.Array.Copy(s, b, n);
+            Obj[slot].Str[i] = b;
+        }
+
         /// <summary>0x43451F.</summary>
         public static bool Busy()
         {
