@@ -52,7 +52,7 @@ namespace Sango2.Game.Map
             if (first)
             {
                 var r = St.Player.Ruler;
-                if (r?.City != null) { MapWorld.SelCity = r.City; MapWorld.CenterView(r.City.X, r.City.Y); }
+                if (r?.City != null) { MapWorld.SelCity = r.City; MapWorld.CenterView(r.City.X, r.City.Y); OpenCityMenu(false); }
                 else if (r?.Troop != null) { MapWorld.SelCity = null; MapWorld.SelTroop = r.Troop; MapWorld.CenterView(r.Troop.X, r.Troop.Y); }
                 St.FirstPalace = false;
             }
@@ -160,16 +160,66 @@ namespace Sango2.Game.Map
             p.Click = false; p.RightDown = false;
             if (!click) return;
             int wx = mx + MapWorld.ViewX, wy = my + MapWorld.ViewY;
+            // 0x40DD76: bit 0 clickable city, bit 1 at least one troop
             var city = CityAt(wx, wy);
-            // Menus opened from here (system menu 0x489CB0, city menu, army list) are ported with SPEC_COMMANDS.
-            Debug.Log($"[Map] click {wx},{wy} city={(city == null ? "-" : Big5.Show(city.Name))}");
+            int hit = (city != null ? 1 : 0) | (TroopsAt(wx, wy).Count > 0 ? 2 : 0);
+            switch (hit)
+            {
+                case 0:
+                    _system = _system ?? new SystemMenu(G, n => Root.Sound.Play(n), () => FadeOutThen(() => Root.Switch(new TitleScene())),
+                        k => Debug.Log("[Map] system menu item not ported yet: " + k));
+                    Menus.Open(_system);
+                    _system.MoveTo(System.Math.Min(mx, 466), System.Math.Min(my, 254));
+                    break;
+                case 1:
+                    MapWorld.SelCity = city;
+                    OpenCityMenu(true);
+                    break;
+                default:
+                    // Army list 0x4183EE (2/3): SPEC_COMMANDS C, being ported.
+                    Debug.Log($"[Map] click {wx},{wy} hit={hit} city={(city == null ? "-" : Big5.Show(city.Name))}");
+                    break;
+            }
+        }
+
+        SystemMenu _system;
+        CityPanel _cityPanel;
+        CityMenu _cityMenu;
+
+        /// <summary>0x40E60E: the city info panel and the command menu for MapWorld.SelCity.</summary>
+        void OpenCityMenu(bool sound)
+        {
+            if (sound) Root.Sound.Play("ACCEPT");
+            _cityPanel = _cityPanel ?? new CityPanel(G);
+            _cityMenu = _cityMenu ?? new CityMenu(G, _cityPanel, n => Root.Sound.Play(n));
+            Menus.Open(_cityPanel);
+            Menus.Open(_cityMenu);
+        }
+        readonly List<Troop> _hitTroops = new List<Troop>();
+
+        /// <summary>0x438C13 TroopHitTest: up to 16 troops whose object box holds the point, in pool order.</summary>
+        List<Troop> TroopsAt(int x, int y)
+        {
+            _hitTroops.Clear();
+            int fx = x << 16, fy = y << 16;
+            foreach (var t in St.Sc.Troops)
+            {
+                var o = t.Obj; if (o == null) continue;
+                int half = o.ExtX * 6 / 2;
+                if (o.X - half <= fx && fx < o.X + half && o.Y - o.Top <= fy && fy < o.Y - o.Bottom)
+                {
+                    _hitTroops.Add(t);
+                    if (_hitTroops.Count >= 16) break;
+                }
+            }
+            return _hitTroops;
         }
 
         /// <summary>0x4058B6 CityHitTest.</summary>
         static City CityAt(int x, int y)
         {
             foreach (var c in St.Sc.Cities)
-                if (x >= c.X - 24 && x < c.X + 24 && y >= c.Y - 24 && y < c.Y + 16) return c.Flags == 1 ? null : c;
+                if (x >= c.X - 24 && x < c.X + 24 && y >= c.Y - 24 && y < c.Y + 16) return (c.Flags & 1) != 0 ? null : c;
             return null;
         }
 

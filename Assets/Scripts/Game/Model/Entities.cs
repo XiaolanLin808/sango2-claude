@@ -54,7 +54,7 @@ namespace Sango2.Game.Model
         public int Threat, Exposure;             // +0x38 / +0x3C written by the AI think
         public short Capacity;                   // +0x44 general capacity 5..15
         public readonly Path[] Paths = new Path[9]; // +0x46
-        public short Unknown6A;                  // +0x6A
+        public short Autonomy;                   // +0x6A 內政自治 mode 0..4
         public short Rate = 3;                   // +0x6C
         public short X, Y;                       // +0x6E / +0x70
         public short RectX0, RectY0, RectX1, RectY1; // +0x72..+0x78

@@ -7,7 +7,8 @@ namespace Sango2.UI
     public static class Msg
     {
         public const int Create = 1, Draw = 2, Activate = 4, Tick = 8, Key = 0x10, Closed = 0x20,
-            HoverIn = 0x40, HoverOut = 0x80, Mouse = 0x200, CloseRequest = 0x400, Cancel = 0x80000, Resumed = 0x100000;
+            HoverIn = 0x40, HoverOut = 0x80, Mouse = 0x200, CloseRequest = 0x400, Cancel = 0x80000, Resumed = 0x100000,
+            SlideBack = 0x20000, SlideAway = 0x40000;
     }
 
     /// <summary>One pointer/key event, as the original's input record (left/right click, position, Esc).</summary>
