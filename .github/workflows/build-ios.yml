@@ -124,7 +124,7 @@ jobs:
           # Play-through: relaunch with the dev recipe (title -> palace -> map -> war prep -> battle, taps relative
           # to the centred 640 panel) and keep a screenshot of war prep and of the battle, plus the perf log lines.
           xcrun simctl terminate "$DEV" "$BID" || true
-          xcrun simctl launch "$DEV" "$BID" -sango2-warprep -sango2-charge -sango2-panelclicks             -sango2-click "5:239,194;7.5:314,158;10:47,96;11.5:180,95;15:215,372;16.5:220,415;18:320,240;23:300,352;50:320,240"
+          SIMCTL_CHILD_SANGO2_DEV_ARGS="-sango2-warprep -sango2-charge -sango2-panelclicks -sango2-click 5:239,194;7.5:314,158;10:47,96;11.5:180,95;15:215,372;16.5:220,415;18:320,240;23:300,352;50:320,240"             xcrun simctl launch "$DEV" "$BID"
           sleep 21
           xcrun simctl io "$DEV" screenshot "$GITHUB_WORKSPACE/smoke/warprep.png"
           sleep 24

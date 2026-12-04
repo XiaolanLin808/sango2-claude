@@ -10,7 +10,7 @@ namespace Sango2.Platform
     /// at the given seconds, then quits after the last one. <c>-sango2-click &lt;t&gt;:&lt;x&gt;,&lt;y&gt;</c> (repeatable
     /// via ';') injects a logical-coordinate click; <c>-sango2-panelclicks</c> makes those coordinates relative to the
     /// centred 640-wide panel, so one recipe works at any aspect. Inactive unless the arguments are present: a
-    /// player's launch never passes any; the CI simulator test passes them with <c>simctl launch</c>.
+    /// player's launch never passes any; the CI simulator test passes them in the SANGO2_DEV_ARGS environment variable.
     /// </summary>
     public sealed class DevCapture : MonoBehaviour
     {
@@ -26,6 +26,15 @@ namespace Sango2.Platform
         public static void InstallIfRequested(GameObject host)
         {
             var args = Environment.GetCommandLineArgs();
+            // iOS does not hand simctl launch arguments to the game, so the simulator test passes them as
+            // SIMCTL_CHILD_SANGO2_DEV_ARGS (space-separated), which simctl forwards as SANGO2_DEV_ARGS.
+            var env = Environment.GetEnvironmentVariable("SANGO2_DEV_ARGS");
+            if (!string.IsNullOrEmpty(env))
+            {
+                var extra = env.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                var all = new string[args.Length + extra.Length];
+                args.CopyTo(all, 0); extra.CopyTo(all, args.Length); args = all;
+            }
             if (Array.Exists(args, a => a.StartsWith("-sango2-"))) Debug.Log("[Sango2] dev args: " + string.Join(" ", args, 1, args.Length - 1));
             for (int i = 0; i < args.Length; i++) if (args[i] == "-sango2-warprep") WarPrep = true;
             for (int i = 0; i < args.Length; i++) if (args[i] == "-sango2-charge") Charge = true;
