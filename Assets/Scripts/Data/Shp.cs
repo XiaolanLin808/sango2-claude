@@ -91,7 +91,11 @@ namespace Sango2.Data
         /// Scaled draw (builder 0x4566E2, SPEC_RENDER §3.5): hotspot at (x, y), 16.16 scales, negative = mirror,
         /// nearest sampling with the original's ceil/truncate rounding.
         /// </summary>
-        public void BlitScaled(FrameBuffer fb, int X, int Y, int sx, int sy, int level = 16)
+        public const int ModeCopy = 0, ModeAlpha = 1, ModeAdd = 2, ModeSub = 3;
+
+        /// <param name="mode">ModeCopy op 1; ModeAlpha op 0xA (T_a(src) + T_(16-a)(dst), no saturation);
+        /// ModeAdd op 0x18 (SatAdd); ModeSub op 0x1B (SatSub from dst).</param>
+        public void BlitScaled(FrameBuffer fb, int X, int Y, int sx, int sy, int level = 16, int mode = ModeCopy, int alpha = 16)
         {
             if (Math.Abs(sx) <= 2 || Math.Abs(sy) <= 2) return;
             var d = _d; var px = fb.Pixels; int stride = fb.Width;
@@ -131,10 +135,44 @@ namespace Sango2.Data
                         int i = (int)(si >> 16);
                         if (i < 0 || i >= c) continue;
                         int v = d[src + 2 * i] | (d[src + 2 * i + 1] << 8);
-                        px[rowBase + tx] = level < 16 ? Brightness.T(level < 0 ? 0 : level, v) : (ushort)v;
+                        if (mode == ModeCopy) px[rowBase + tx] = level < 16 ? Brightness.T(level < 0 ? 0 : level, v) : (ushort)v;
+                        else px[rowBase + tx] = BlendPixel(mode, px[rowBase + tx], v, level, alpha);
                     }
                 }
             }
+        }
+
+        static ushort BlendPixel(int mode, int dst, int src, int level, int alpha)
+        {
+            int lv = level < 0 ? 0 : level;
+            switch (mode)
+            {
+                case ModeAlpha:
+                {
+                    int a = alpha * lv >> 4;   // [I] the level scales the source weight like 0x46BA30
+                    return (ushort)((Brightness.T(a, src) + Brightness.T(16 - alpha, dst)) & 0xFFFF);
+                }
+                case ModeAdd: return SatAdd(lv < 16 ? Brightness.T(lv, src) : src, dst);
+                case ModeSub: return SatSub(dst, lv < 16 ? Brightness.T(lv, src) : src);
+            }
+            return (ushort)src;
+        }
+
+        /// <summary>SPEC_RENDER §3.3 saturating 565 add, with the exe's carry quirks.</summary>
+        public static ushort SatAdd(int a, int b)
+        {
+            int s = a + b; int c = s >> 16; s = ((s & 0xFFFF) + c) & 0xFFFF;
+            int k = (a ^ b ^ s) & 0xFFF;
+            return (ushort)(s | ((k & 1) != 0 ? 0xF800 : 0) | ((k & 0x800) != 0 ? 0x07E0 : 0) | ((k & 0x20) != 0 ? 0x001F : 0));
+        }
+
+        /// <summary>SPEC_RENDER §3.3 saturating 565 subtract a − b.</summary>
+        public static ushort SatSub(int a, int b)
+        {
+            int s = a - b; int br = s < 0 ? 1 : 0; s = (s - br) & 0xFFFF;
+            int k = (a ^ b ^ s) & 0xFFF;
+            int m = 0xFFFF; if ((k & 1) != 0) m &= 0x07FF; if ((k & 0x800) != 0) m &= 0xF81F; if ((k & 0x20) != 0) m &= 0xFFE0;
+            return (ushort)(s & m);
         }
 
         /// <summary>Draws the sprite so that its hotspot lands on (x, y).</summary>

@@ -216,5 +216,57 @@ Spell1  = #4, F1, SCROVER
             Assert.AreEqual(8, Battlefield.Side0.Orders[3]);
             Assert.AreEqual(3, BattleState.InputBits & 3);
         }
+
+        [Test]
+        public void TimerText_UsesTheTenGlyph()
+        {
+            Assert.AreEqual("5", Sango2.Game.Battle.BattleHud.TimerText(5 * 120, out int x)); Assert.AreEqual(0x134, x);
+            Assert.AreEqual(":", Sango2.Game.Battle.BattleHud.TimerText(10 * 120 + 7, out x));
+            Assert.AreEqual(":3", Sango2.Game.Battle.BattleHud.TimerText(13 * 120, out x)); Assert.AreEqual(299, x);
+            Assert.AreEqual("3:", Sango2.Game.Battle.BattleHud.TimerText(30 * 120, out x));
+            Assert.AreEqual("47", Sango2.Game.Battle.BattleHud.TimerText(47 * 120, out x)); Assert.AreEqual(0x121, x);
+            Assert.AreEqual("99", Sango2.Game.Battle.BattleHud.TimerText(0x2E68 + 500, out _));
+        }
+
+        [Test]
+        public void Minimap_ColoursSidesAndGenerals()
+        {
+            Soldier(Battlefield.Side0, 20, 0);
+            Soldier(Battlefield.Side1, 70, 13);
+            General(Battlefield.Side1, 5, 2, new General());
+            BattleView.CamX = 0; BattleView.CamY = 0;
+            var m = Sango2.Game.Battle.BattleHud.BuildMinimap();
+            Assert.AreEqual(0x07E0, m[0x1A * 0x8E + 40], "side 0 green, row 0 at the bottom");
+            Assert.AreEqual(0x07E0, m[0x1B * 0x8E + 41]);
+            Assert.AreEqual(0xF800, m[0 * 0x8E + 140], "side 1 red, row 13 at the top");
+            Assert.AreEqual(0xFFFF, m[(0x1A - 4) * 0x8E + 10], "generals white");
+            Assert.AreEqual(0xFFE0, m[(0x1A - 0) * 0x8E + 2 * 3], "view box clamps to column 3, row 3: bottom edge at row 0");
+        }
+
+        [Test]
+        public void SatAddSub_ClampPerChannel()
+        {
+            Assert.AreEqual(0xFFFF, Sango2.Data.Shp.SatAdd(0xF800 | 0x07E0 | 0x1F, 0x0841));
+            Assert.AreEqual(0xF800, Sango2.Data.Shp.SatAdd(0x8000, 0x8000) & 0xF800, "red saturates");
+            Assert.AreEqual(0x0000, Sango2.Data.Shp.SatSub(0x0841, 0xFFFF));
+            Assert.AreEqual(0x1082, Sango2.Data.Shp.SatSub(0x18C3, 0x0841));
+        }
+
+        [Test]
+        public void EffectHit_EnemySoldierMaskKillsAndRunsCallbackOnce()
+        {
+            EffectObjects.Register();
+            var g = General(Battlefield.Side0, 30, 6, new General());
+            var t = Soldier(Battlefield.Side1, 10, 6);
+            var fx = Objects.Create(10 * 0x60 + 0x30, 6 * 0x48 + 0x24, 0, 0, 100);
+            fx.Handler = EffectObjects.Magic;
+            fx.Link = g.Obj.Id; fx.Flags = 0x2000000 | 0x10000;
+            fx.Handler(fx, OM.Tick, 0);
+            Assert.AreNotEqual(0u, t.Flags & UF.Dead, "OF_ENEMYFORCE kills the soldier with OM_DEATH");
+            var ally = Soldier(Battlefield.Side0, 12, 6);
+            fx.X = (12 * 0x60 + 0x30) << 16;
+            fx.Handler(fx, OM.Tick, 0);
+            Assert.AreEqual(0u, ally.Flags & UF.Dead, "allies are not in the mask");
+        }
     }
 }

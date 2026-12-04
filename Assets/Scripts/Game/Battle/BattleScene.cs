@@ -35,6 +35,7 @@ namespace Sango2.Game.Battle
             Objects.Data = d;
             CombatObjects.Register();
             AttachmentObjects.Register();
+            EffectObjects.Register();
             CombatObjects.Sound3D = (o, n) => Root.Sound.Play(n);   // 0x469900 [I] no panning
             Objects.FreeAll();                                       // [I] nothing of the previous state survives
             Battlefield.FrameCounter = () => Menus.Frame;            // 0x4A79C4
@@ -195,6 +196,7 @@ namespace Sango2.Game.Battle
                 if (s != null) G.Draw(s, -BattleView.LayerOffset(s.Width), 0);
             G.Level = l;
             BattleView.DrawObjects(G.Fb, G.OriginX, Root.Data, fade);              // 0x4402D9
+            BattleHud.Draw(G, Menus.Frame);                                        // 0x441212
             Menus.Draw();
         }
 

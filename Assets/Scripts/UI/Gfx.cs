@@ -88,6 +88,28 @@ namespace Sango2.UI
 
         public int Measure(byte[] big5, int font = 1) => Font(font).Measure(big5);
 
+        static readonly string[] ShapeFontName = { null, null, "WP", "MNUM", null, "TNUM", "WS", "WB" };
+        static readonly int[] ShapeFontWidth = { 0, 0, 8, 10, 0, 19, 5, 6 };
+
+        /// <summary>Character width of a SANGO.INI font slot (EnglishWidth).</summary>
+        public static int CharWidth(int font) => font >= 0 && font < 8 && ShapeFontWidth[font] != 0 ? ShapeFontWidth[font] : font == 4 ? 8 : 10;
+
+        /// <summary>
+        /// Text in a SHAPE font slot 2/3/5/6/7 (SPEC_RENDER §5): char c is SHAPE\FONTS\&lt;name&gt;&lt;c:000&gt;.SHP drawn in
+        /// its own colours at the pen, which then advances by the slot width; a missing glyph draws nothing.
+        /// </summary>
+        public int ShapeText(int font, int x, int y, string text)
+        {
+            var name = font >= 0 && font < 8 ? ShapeFontName[font] : null;
+            int w = CharWidth(font);
+            foreach (char c in text)
+            {
+                if (name != null && c != ' ' && c < 0x80) Draw(Shape("FONTS\\" + name + ((int)c).ToString("000")), x, y);
+                x += w;
+            }
+            return x;
+        }
+
         public void Fill(int x, int y, int w, int h, ushort c) => Fb.FillRect(OriginX + x, y, w, h, c);
         public void Dim(int x, int y, int w, int h) => Fb.DimRect(OriginX + x, y, w, h);
 

@@ -36,7 +36,7 @@ namespace Sango2.Game.Battle.Engine
         /// <summary>The SEH thunks 0x453F5F / 0x453F84 / 0x453FA9: frame event '!N' runs script N owned by the object.</summary>
         static void ScriptEvent(Obj o, int msg, int arg)
         {
-            if (msg == MsgScript) Battlefield.RunScript(o, arg, 0);
+            if (msg == MsgScript) Battlefield.RunScript(o, arg, MsgScript);   // RunScript(obj, n, 0x80000000)
         }
 
         // ---- shared primitives -----------------------------------------------------------------------------------

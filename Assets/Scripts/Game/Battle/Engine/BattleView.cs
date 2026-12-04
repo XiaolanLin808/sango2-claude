@@ -151,8 +151,16 @@ namespace Sango2.Game.Battle.Engine
             _items.Sort((a, b) => a.Depth != b.Depth ? a.Depth.CompareTo(b.Depth) : a.Seq.CompareTo(b.Seq));
             foreach (var it in _items)
             {
-                int level = (it.O.Flags & OF.Background) != 0 && bgLevel != 16 ? (bgLevel & 0xF) : 16;
-                it.S.BlitScaled(fb, originX + it.X, it.Y, it.Sx, it.Sy, level);
+                var o = it.O; uint f = o.Flags;
+                int level = (f & OF.Background) != 0 && bgLevel != 16 ? (bgLevel & 0xF) : 16;   // 0x48E520
+                int mix = Math.Max(0, Math.Min(16, o.Mix));
+                int mode = Shp.ModeCopy;
+                if ((f & OF.WhiteLight) != 0) mode = Shp.ModeAdd;
+                else if ((f & OF.DarkLight) != 0) mode = Shp.ModeSub;
+                else if ((f & OF.Mixer) != 0) mode = Shp.ModeAlpha;
+                // 0x43FF4E: OF_MIXER with a light draw sets the global alpha (0x455E4A) for that one draw
+                if (mode != Shp.ModeAlpha && mode != Shp.ModeCopy && (f & OF.Mixer) != 0) level = Math.Min(level, mix);
+                it.S.BlitScaled(fb, originX + it.X, it.Y, it.Sx, it.Sy, level, mode, mix);
             }
         }
 
