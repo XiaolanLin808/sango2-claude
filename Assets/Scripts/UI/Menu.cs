@@ -76,6 +76,69 @@ namespace Sango2.UI
 
         public Menu(int x, int y, int w, int h) { X = x; Y = y; W = w; H = h; }
 
+        // Slide animation (0x427034 / 0x42709C / 0x42711F): an offset from (X, Y) that converges or flies off.
+        int _offX, _offY, _velX, _velY, _slideFrames;
+        bool _slidingIn, _slidingOut;
+
+        /// <summary>Start at (X+dx, Y+dy) and move back to (X, Y) at speed (vx, vy), slowing down near the end.</summary>
+        public void SlideIn(int dx, int dy, int vx, int vy)
+        {
+            _offX = dx; _offY = dy; _velX = vx; _velY = vy;
+            _slidingIn = true; _slidingOut = false;
+            CurX = X + _offX; CurY = Y + _offY;
+        }
+
+        /// <summary>Accelerate away for <paramref name="frames"/> ticks; the menu closes afterwards if it is closing (flag 8).</summary>
+        public void SlideOut(int dx, int dy, int vx, int vy, int frames)
+        {
+            if (_offX == 0) _offX = dx;
+            if (_offY == 0) _offY = dy;
+            _velX = vx; _velY = vy; _slideFrames = frames;
+            _slidingOut = true; _slidingIn = false;
+            CurX = X + _offX; CurY = Y + _offY;
+        }
+
+        /// <summary>Per-tick slide update; call from the menu's Tick handler.</summary>
+        public void Animate(MenuSystem ms)
+        {
+            if (_slidingIn)
+            {
+                if ((ms.TickCount & 1) != 0)
+                {
+                    _offX = SlideInStep(_offX, _velX);
+                    _offY = SlideInStep(_offY, _velY);
+                }
+            }
+            else if (_slidingOut && _slideFrames > 0)
+            {
+                _offX = SlideOutStep(_offX, _velX);
+                _offY = SlideOutStep(_offY, _velY);
+            }
+            CurX = X + _offX; CurY = Y + _offY;
+            _slideFrames--;
+            if (_slideFrames < 1 && (Flags & 8) != 0) ms.Close(this);
+        }
+
+        static int SlideInStep(int off, int vel)
+        {
+            if (System.Math.Abs(vel) < System.Math.Abs(off >> 1)) return off + vel;
+            return off == -1 ? 0 : off >> 1;
+        }
+
+        static int SlideOutStep(int off, int vel)
+        {
+            int step = off != 0 ? off : System.Math.Sign(vel);
+            return System.Math.Abs(vel) < System.Math.Abs(step) ? off + vel : off + step;
+        }
+
+        /// <summary>Starts closing with a slide-out instead of closing at once (the common 0x400 handling).</summary>
+        protected void CloseWithSlide(int dx, int dy, int vx, int vy, int frames = 15)
+        {
+            if ((Flags & 8) != 0) return;
+            Flags |= 8;
+            SlideOut(dx, dy, vx, vy, frames);
+        }
+
         public T Add<T>(T item) where T : MenuItem { item.Parent = this; Items.Add(item); return item; }
 
         /// <summary>Index of the topmost item under (x, y), or -1 (0x41CEEB).</summary>
@@ -127,6 +190,7 @@ namespace Sango2.UI
         readonly List<(Menu menu, bool open)> _deferred = new List<(Menu, bool)>();
         bool _inPass;
         int _tick;
+        public int TickCount => _tick;
         public InputEvent Event;
 
         public IReadOnlyList<Menu> Stack => _stack;
