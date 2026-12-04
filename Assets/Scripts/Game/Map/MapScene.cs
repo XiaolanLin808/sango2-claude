@@ -140,7 +140,7 @@ namespace Sango2.Game.Map
             int step = shift || p.RightDown ? 32 : 16;
             bool up = UnityEngine.Input.GetKey(KeyCode.UpArrow), down = UnityEngine.Input.GetKey(KeyCode.DownArrow);
             bool left = UnityEngine.Input.GetKey(KeyCode.LeftArrow), right = UnityEngine.Input.GetKey(KeyCode.RightArrow);
-            bool edges = !Application.isMobilePlatform;   // touch screens scroll by dragging instead
+            bool edges = !Application.isMobilePlatform && Platform.DevCapture.Clicks.Length == 0;   // touch screens scroll by dragging instead
             if (p.Dragging)
             {
                 MapWorld.SetView(MapWorld.ViewX - p.DragDelta.x, MapWorld.ViewY - p.DragDelta.y);
@@ -176,13 +176,28 @@ namespace Sango2.Game.Map
                     OpenCityMenu(true);
                     break;
                 default:
-                    // Army list 0x4183EE (2/3): SPEC_COMMANDS C, being ported.
-                    Debug.Log($"[Map] click {wx},{wy} hit={hit} city={(city == null ? "-" : Big5.Show(city.Name))}");
+                    Army().Clicked(Menus, hit == 3 ? city : null, new List<Troop>(_hitTroops));
                     break;
             }
         }
 
         SystemMenu _system;
+        ArmyUi _army;
+
+        ArmyUi Army()
+        {
+            if (_army != null) return _army;
+            EnsureCityUi();
+            _army = new ArmyUi(G, n => Root.Sound.Play(n), TerrainAt) { OpenCityMenu = () => OpenCityMenu(true), Prompt = () => _prompt };
+            return _army;
+        }
+
+        /// <summary>0x40EA29(x, y, 0): terrain index under a map point.</summary>
+        int TerrainAt(int x, int y)
+        {
+            int v = MaskPixel(x / 2, y / 2);
+            return v == 0xFF ? 5 : v;
+        }
         DestinationPrompt _prompt;
 
         /// <summary>
@@ -196,7 +211,7 @@ namespace Sango2.Game.Map
             if (mouse)
             {
                 int step = UnityEngine.Input.GetKey(KeyCode.LeftShift) ? 32 : 16;
-                bool edges = !Application.isMobilePlatform;
+                bool edges = !Application.isMobilePlatform && Platform.DevCapture.Clicks.Length == 0;
                 var p = Root.Pointer;
                 if (p.Dragging) { MapWorld.SetView(MapWorld.ViewX - p.DragDelta.x, MapWorld.ViewY - p.DragDelta.y); p.DragDelta = Vector2Int.zero; }
                 if (UnityEngine.Input.GetKey(KeyCode.UpArrow) || (edges && my <= 7)) { MapWorld.ViewY -= step; if (MapWorld.ViewY < 0) MapWorld.ViewY = 0; }
@@ -208,6 +223,7 @@ namespace Sango2.Game.Map
             var c = CityAt(mx + MapWorld.ViewX, my + MapWorld.ViewY);
             if (c == null || MapWorld.SelTroop == null) return false;
             MapWorld.Order(MapWorld.SelTroop, c);
+            MapWorld.SelTroop.State &= unchecked((ushort)~0x20);   // leave garrison
             return true;
         }
         CityPanel _cityPanel;
@@ -217,6 +233,13 @@ namespace Sango2.Game.Map
         void OpenCityMenu(bool sound)
         {
             if (sound) Root.Sound.Play("ACCEPT");
+            EnsureCityUi();
+            Menus.Open(_cityPanel);
+            Menus.Open(_cityMenu);
+        }
+
+        void EnsureCityUi()
+        {
             _cityPanel = _cityPanel ?? new CityPanel(G);
             if (_cityMenu == null)
             {
@@ -224,8 +247,6 @@ namespace Sango2.Game.Map
                 _prompt = new DestinationPrompt(G, PickTarget);
                 _cityMenu.Dispatch = new Dispatch(G, n => Root.Sound.Play(n), _cityPanel, _cityMenu, () => _prompt);
             }
-            Menus.Open(_cityPanel);
-            Menus.Open(_cityMenu);
         }
         readonly List<Troop> _hitTroops = new List<Troop>();
 

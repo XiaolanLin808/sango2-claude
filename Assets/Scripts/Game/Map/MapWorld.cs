@@ -228,6 +228,17 @@ namespace Sango2.Game.Map
         }
 
         /// <summary>0x438B8C(t, mask, 0): members by status mask (1 employed, 2 captive), leader first.</summary>
+        public static List<General> TroopGenList(Troop t, int mask, int sort)
+        {
+            var l = new List<General>();
+            foreach (var g in t.Members)
+                if (((mask & 1) != 0 && g.Status == 1) || ((mask & 2) != 0 && g.Status == 2)) l.Add(g);
+            if (sort == 1) Lists.Bubble(l, (a, b) => Lists.StrCmpI(a.Name, b.Name) > 0);
+            else if (sort == 2) Lists.Bubble(l, (a, b) => a.Exp < b.Exp);
+            Lists.RulerFirst(l, t.Leader);
+            return l;
+        }
+
         public static List<General> TroopGenList(Troop t, int mask)
         {
             var l = new List<General>();

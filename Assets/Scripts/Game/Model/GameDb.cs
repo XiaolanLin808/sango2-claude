@@ -12,6 +12,7 @@ namespace Sango2.Game.Model
         public readonly ItemDef[] Items = new ItemDef[128];
         public readonly MagicDef[] Magic = new MagicDef[128];
         public readonly WiseDef[] Wise = new WiseDef[128];
+        public readonly TerrainDef[] Terrain = new TerrainDef[32];
 
         public GameDb()
         {
@@ -21,7 +22,7 @@ namespace Sango2.Game.Model
         public static GameDb Load(SangoIni sango, SangoIni magic)
         {
             var db = new GameDb();
-            if (sango != null) db.LoadItems(sango);
+            if (sango != null) { db.LoadItems(sango); db.LoadTerrain(sango); }
             if (magic != null) db.LoadMagic(magic);
             return db;
         }
@@ -36,6 +37,29 @@ namespace Sango2.Game.Model
                 if (SangoIni.StrCmpI(Items[i].Name, name)) return i;
             return 0;
         }
+
+        /// <summary>0x42E945 → 0x436050: [TERRAIN] by Sequence 0..31 (SoundTrack absent → 15).</summary>
+        void LoadTerrain(SangoIni ini)
+        {
+            for (int i = 0; i < 32; i++) Terrain[i] = new TerrainDef();
+            foreach (var s in ini.All("TERRAIN"))
+            {
+                var seq = s.Get("Sequence");
+                if (seq == null) continue;
+                int i = SangoIni.Atoi(seq);
+                if (i < 0 || i >= 32) continue;
+                var t = Terrain[i];
+                t.Track = s.GetInt("SoundTrack", 15);
+                t.Name = s.Get("Name");
+                t.Floor = s.GetAscii("Floor");
+                t.Fg[0] = s.GetAscii("Foreground", 1); t.Fg[1] = s.GetAscii("Foreground", 2);
+                t.Mg[0] = s.GetAscii("Midground", 1); t.Mg[1] = s.GetAscii("Midground", 2);
+                t.Bg[0] = s.GetAscii("Background", 1); t.Bg[1] = s.GetAscii("Background", 2);
+            }
+        }
+
+        /// <summary>0x4364A8 TerrainName.</summary>
+        public byte[] TerrainName(int i) => i >= 0 && i < 32 ? Terrain[i]?.Name : null;
 
         void LoadItems(SangoIni ini)
         {
@@ -181,5 +205,14 @@ namespace Sango2.Game.Model
                 if (SangoIni.StrCmpI(t, ExeStrings.MagicActive[i])) return i;
             return 0;
         }
+    }
+
+    /// <summary>TERRAIN record (0x4BBCC0, 0x24 bytes): battle background layers and music.</summary>
+    public sealed class TerrainDef
+    {
+        public int Track = 15;
+        public byte[] Name;
+        public string Floor;
+        public readonly string[] Fg = new string[2], Mg = new string[2], Bg = new string[2];
     }
 }
