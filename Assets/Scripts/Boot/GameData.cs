@@ -73,6 +73,7 @@ namespace Sango2.Boot
             var pak = LocatePak(out var root);
             if (pak == null) return null;
             var gd = new GameData { Root = root };
+            Debug.Log("[Sango2] game data: " + pak + (FindDir(root, "MP3") != null ? " (+MP3)" : ""));
             gd.Pak = new PakArchive(pak, FindDir(root, "Shape") is string shape ? root : null);
             gd.Font20 = Big5Font.Load(gd.Pak, 20);
             gd.Font15 = Big5Font.Load(gd.Pak, 15);
