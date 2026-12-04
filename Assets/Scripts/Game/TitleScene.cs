@@ -8,17 +8,21 @@ namespace Sango2.Game
     ///   1 intro movie (0x437C78): MOVIE\START is a CD video, not in the PAK, so it is skipped;
     ///   2 main menu (0x437CE6): MENU\TITLEBG with four buttons; 1800 idle ticks loop back to the logo.
     /// </summary>
-    public sealed class TitleScene : FixedStepScene
+    public sealed partial class TitleScene : FixedStepScene
     {
         int _sub, _timer;
         MainMenu _main;
+        ScenarioMenu _scenario;
+        /// <summary>Title background (0x437CD9 sets DAT_004A6628; the state draws it behind the menus).</summary>
+        internal string Bg;
 
         protected override void OnEnter()
         {
             Root.Sound.Play("SILENCE");
             Root.Sound.StopMusic();
             _main = new MainMenu(this);
-            _sub = 0; _timer = 0;
+            _scenario = new ScenarioMenu(this);
+            _sub = 0; _timer = 0; Bg = null;
             FadeIn();
         }
 
@@ -59,6 +63,8 @@ namespace Sango2.Game
                 return;
             }
             if (!Menus.Any) { G.Fb.Clear(0); return; }
+            // The background chosen during the previous draw pass (menus set it in their draw handlers).
+            if (Bg != null) G.Background(Bg); else G.Fb.Clear(0);
             Menus.Draw();
         }
 
@@ -84,7 +90,7 @@ namespace Sango2.Game
                 {
                     case Msg.Create: HideItems = false; Flags |= 2; return;
                     case Msg.Draw:
-                        _t.G.Background("MENU\\TITLEBG");
+                        _t.Bg = "MENU\\TITLEBG";
                         _t.G.Text(600, 0x1D0, "V1.05", Gfx.White, Gfx.Grey, 4);
                         return;
                     case Msg.CloseRequest: Flags |= 8; return;     // the title menu is never closed by Esc
@@ -120,12 +126,12 @@ namespace Sango2.Game
                         t.Root.Sound.Play("ACCEPT");
                         switch (Param)
                         {
-                            case 1:   // new game → scenario select (0x48E1C0), CD track 3
+                            case 1:   // new game → scenario select (0x48E1C0), CD track 3; the title menu stays stacked below
                                 t.FadeOutThen(() =>
                                 {
                                     t.Root.Sound.PlayMusic(3);
-                                    ms.Close(menu);
-                                    ms.Open(new ScenarioMenu(t));
+                                    ms.Broadcast(menu, Msg.CloseRequest);
+                                    ms.Open(t._scenario);
                                     menu.HideItems = true;
                                 });
                                 return;
@@ -154,7 +160,6 @@ namespace Sango2.Game
         sealed class ScenarioMenu : Menu
         {
             readonly TitleScene _t;
-            int _slide;   // remaining slide-in offset (0x427034: starts +400, -60 per tick)
 
             // Big5: 黃 巾 之 亂 / 討 伐 董 卓 / 群 雄 割 據 / 赤 壁 之 戰 / 三 國 鼎 立
             internal static readonly byte[][] Names =
@@ -178,19 +183,18 @@ namespace Sango2.Game
             {
                 switch (msg)
                 {
-                    case Msg.Create: Flags |= 0x12; _slide = 400; CurX = X + _slide; return;
-                    case Msg.Tick:
-                        if (_slide > 0) { _slide = System.Math.Max(0, _slide - 60); CurX = X + _slide; }
-                        return;
+                    case Msg.Create: Flags |= 0x12; SlideIn(400, 0, -0x3C, 0); return;
+                    case Msg.Tick: _t._main.HideItems = true; Animate(ms); return;
+                    case Msg.CloseRequest: CloseWithSlide(4, 0, 0x28, 0); return;
                     case Msg.Draw:
-                        _t.G.Background("MENU\\TITLEBG2");
+                        _t.Bg = "MENU\\TITLEBG2";
                         _t.G.Dim(CurX + 0x1C, CurY + 4, 0x78, 0x20);
                         _t.G.Dim(CurX + 4, CurY + 0x30, 0xA6, 0xAE);
                         _t.G.Draw("MENU\\C3_A", CurX, CurY);
                         return;
                     case Msg.Cancel:
                         // Back to the title menu (0x437FC0 msg 0x80000).
-                        _t.FadeOutThen(() => { ms.Close(this); _t._main.HideItems = false; ms.Open(_t._main); _t.Root.Sound.PlayMusic(4); });
+                        _t.FadeOutThen(() => { ms.Close(this); _t._main.HideItems = false; _t.Root.Sound.PlayMusic(4); });
                         return;
                 }
                 base.Handle(msg, ms);
@@ -215,8 +219,11 @@ namespace Sango2.Game
                         return;
                     }
                     case Msg.Activate:
+                        // 0x437EDA: close the scenario menu (it slides out), load TIMESn.INI, open the three ruler-select menus.
                         t.Root.Sound.Play("ACCEPT");
-                        t.Root.Switch(new KingSelectScene(Param + 1));
+                        ms.Broadcast(Parent, Msg.CloseRequest);
+                        Session.LoadScenario(t.Root.Data, Param + 1);
+                        t.OpenKingSelect(ms);
                         return;
                 }
                 base.Handle(msg, ms);

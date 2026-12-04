@@ -30,6 +30,31 @@ namespace Sango2.UI
 
         public void Draw(Shp s, int x, int y) => s?.Blit(Fb, OriginX + x, y);
 
+        /// <summary>
+        /// DrawShape at a brightness level 0..16 (0x455E4A sets the level used by the next draws; 16 = normal).
+        /// [I] per-channel scale level/16 until SPEC_RENDER gives the exact table at 0x4A25D0.
+        /// </summary>
+        public void DrawLevel(string shape, int x, int y, int level) => Shape(shape)?.Blit(Fb, OriginX + x, y, false, level);
+
+        readonly System.Collections.Generic.Stack<(int, int, int, int)> _clips = new System.Collections.Generic.Stack<(int, int, int, int)>();
+
+        /// <summary>Intersects the clip rectangle with a layout rectangle (0x46CA60 push, 0x46C970/0x46C9F0 set).</summary>
+        public void PushClip(int x, int y, int w, int h)
+        {
+            _clips.Push((Fb.ClipX0, Fb.ClipY0, Fb.ClipX1, Fb.ClipY1));
+            int x0 = System.Math.Max(Fb.ClipX0, OriginX + x), y0 = System.Math.Max(Fb.ClipY0, y);
+            int x1 = System.Math.Min(Fb.ClipX1, OriginX + x + w), y1 = System.Math.Min(Fb.ClipY1, y + h);
+            Fb.ClipX0 = x0; Fb.ClipY0 = y0; Fb.ClipX1 = System.Math.Max(x0, x1); Fb.ClipY1 = System.Math.Max(y0, y1);
+        }
+
+        /// <summary>Restores the previous clip rectangle (0x46CAB0).</summary>
+        public void PopClip()
+        {
+            if (_clips.Count == 0) { Fb.ResetClip(); return; }
+            var c = _clips.Pop();
+            Fb.ClipX0 = c.Item1; Fb.ClipY0 = c.Item2; Fb.ClipX1 = c.Item3; Fb.ClipY1 = c.Item4;
+        }
+
         /// <summary>Background image covering the whole frame: centred, with the side margins filled black.</summary>
         public void Background(string shape)
         {

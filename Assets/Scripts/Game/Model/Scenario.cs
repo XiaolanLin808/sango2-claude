@@ -68,9 +68,10 @@ namespace Sango2.Game.Model
 
         // ---------------------------------------------------------------- loading
 
-        public static Scenario Load(GameDb db, SangoIni ini)
+        public static Scenario Load(GameDb db, SangoIni ini, System.Func<string, bool> faceExists = null)
         {
             var sc = new Scenario(db);
+            if (faceExists != null) sc.FaceExists = faceExists;
             foreach (var it in db.Items) it.Owned = 0;       // 0x408680
             sc.ParseSystem(ini);
             sc.ParseKings(ini);

@@ -41,6 +41,7 @@ namespace Sango2.Game
                 DeliverInput();
                 LogicTick();
                 Menus.Tick();
+                Menus.Frame++;
             }
             if (steps == 16) _acc = 0;
             Render();
@@ -53,6 +54,7 @@ namespace Sango2.Game
             {
                 X = p.Pos.x - Root.Display.CenterX, Y = p.Pos.y,
                 LeftClick = p.Click, RightClick = p.RightDown,
+                Moved = true, LeftHeld = p.LeftHeld,
                 Escape = Input.GetKeyDown(KeyCode.Escape)
             };
             p.Click = false; p.RightDown = false;       // consume: one event per click

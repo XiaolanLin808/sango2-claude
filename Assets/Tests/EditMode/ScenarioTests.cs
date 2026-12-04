@@ -102,6 +102,28 @@ namespace Sango2.Tests
         }
 
         [Test]
+        public void Big5Printf_FormatsKingInfoLines()
+        {
+            // 人口 %d人 → 人口 1234人 (Big5 trail bytes such as 0x64 'd' must not be read as a format char).
+            var o = Sango2.Game.Big5Printf.Format(ExeStrings.KingInfo[4], 1234);
+            CollectionAssert.AreEqual(new byte[] { 0xA4, 0x48, 0xA4, 0x66, 0x20, 0x31, 0x32, 0x33, 0x34, 0xA4, 0x48 }, o);
+        }
+
+        [Test]
+        public void Scenario_EveryScenarioOffersSelectableRulers()
+        {
+            using (var pak = OpenPak())
+                for (int t = 1; t <= 5; t++)
+                {
+                    var (sc, _) = Load(pak, t);
+                    // The ruler list (0x438179) shows kings whose ruler rules them and whose Select is set.
+                    int n = sc.Kings.Count(k => k.Ruler != null && k.Ruler.King == k && k.Select != 0);
+                    Assert.Greater(n, 0, $"TIMES{t}");
+                    Assert.Less(n, sc.Kings.Count, $"TIMES{t}: the bandit king is never selectable");
+                }
+        }
+
+        [Test]
         public void Scenario_ReproducesDataQuirks()
         {
             using (var pak = OpenPak())

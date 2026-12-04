@@ -15,6 +15,8 @@ namespace Sango2.UI
     {
         public int X, Y;
         public bool LeftClick, RightClick, Escape;
+        public bool Moved;      // 0x40000000: pointer position update (hover)
+        public bool LeftHeld;   // 1: left button held (scrollbar thumb drag)
     }
 
     /// <summary>
@@ -69,8 +71,8 @@ namespace Sango2.UI
         public int X, Y, W, H;
         public int CurX, CurY;              // position while open (menus can slide)
         public int Flags;                   // 1 = hidden, 2 = ticks while stacked, 4 = gets input while stacked, 8 = closing
-        public int Selected = -1;
-        public int InitialSelected;
+        public int Selected;                // descriptor dword[8]; persists across opens like the original
+        public int InitialSelected { set => Selected = value; }
         public int LastTick;
         public readonly List<MenuItem> Items = new List<MenuItem>();
 
@@ -79,6 +81,11 @@ namespace Sango2.UI
         // Slide animation (0x427034 / 0x42709C / 0x42711F): an offset from (X, Y) that converges or flies off.
         int _offX, _offY, _velX, _velY, _slideFrames;
         bool _slidingIn, _slidingOut;
+
+        internal void ResetSlide() { _offX = _offY = _velX = _velY = _slideFrames = 0; _slidingIn = _slidingOut = false; }
+
+        /// <summary>Moves the menu (0x41BED5).</summary>
+        public void MoveTo(int x, int y) { X = x; Y = y; CurX = x; CurY = y; }
 
         /// <summary>Start at (X+dx, Y+dy) and move back to (X, Y) at speed (vx, vy), slowing down near the end.</summary>
         public void SlideIn(int dx, int dy, int vx, int vy)
@@ -103,7 +110,7 @@ namespace Sango2.UI
         {
             if (_slidingIn)
             {
-                if ((ms.TickCount & 1) != 0)
+                if ((ms.Frame & 1) != 0)
                 {
                     _offX = SlideInStep(_offX, _velX);
                     _offY = SlideInStep(_offY, _velY);
@@ -191,6 +198,8 @@ namespace Sango2.UI
         bool _inPass;
         int _tick;
         public int TickCount => _tick;
+        /// <summary>Logic-step counter (DAT_004A79C4, 0x468720), advanced after every game-state tick.</summary>
+        public int Frame;
         public InputEvent Event;
 
         public IReadOnlyList<Menu> Stack => _stack;
@@ -207,8 +216,8 @@ namespace Sango2.UI
             }
             Current = m;
             m.Flags = 0;
+            m.ResetSlide();
             m.CurX = m.X; m.CurY = m.Y;
-            m.Selected = m.Items.Count > 0 ? m.InitialSelected : -1;
             foreach (var it in m.Items) it.Parent = m;
             m.Handle(Msg.Create, this);
             if (Current != m) return;
@@ -288,6 +297,7 @@ namespace Sango2.UI
             cur.Handle(msg, this);
             if (cur == Current && cur.Selected >= 0 && cur.Selected < cur.Items.Count)
                 cur.Items[cur.Selected].Handle(msg, this);
+            if ((cur.Flags & 0x10) != 0) return;   // a modal current menu keeps input from stacked menus
             BeginPass();
             for (int i = _stack.Count - 1; i >= 0; i--)
             {

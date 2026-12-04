@@ -32,21 +32,19 @@ namespace Sango2.Game
     }
 
     /// <summary>
-    /// King selection after choosing a scenario (0x437EDA msg 4 → menus 0x48E220, 0x48AD10, 0x48AE40).
-    /// Next to be ported; for now it loads the scenario so the data model can be exercised.
+    /// Game state 3 (descriptor 0x48CD50, handler 0x423973), entered after choosing a ruler. Ported next
+    /// from SPEC_STRATEGY_MAP.md; for now it shows which scenario and ruler were chosen.
     /// </summary>
-    sealed class KingSelectScene : FixedStepScene
+    sealed class PalaceScene : FixedStepScene
     {
-        readonly int _times;
-        public KingSelectScene(int times) { _times = times; }
-
         protected override void OnEnter() => FadeIn();
         protected override void LogicTick() { }
 
         protected override void Render()
         {
             G.Background("MENU\\TITLEBG2");
-            G.Text(20, 20, $"TIMES{_times}.INI", Gfx.White, Gfx.Grey);
+            G.Text(20, 20, $"TIMES{Session.Times}.INI", Gfx.White, Gfx.Grey);
+            if (Session.Player != null) G.Text(20, 50, Session.Player.Name, Gfx.White, Gfx.Grey);
         }
     }
 }

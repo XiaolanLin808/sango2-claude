@@ -32,8 +32,9 @@ namespace Sango2.Data
         /// <summary>
         /// Draws the sprite with its top-left at (dx, dy), clipped to the framebuffer's clip rectangle.
         /// </summary>
-        public void Blit(FrameBuffer fb, int dx, int dy, bool flipX = false)
+        public void Blit(FrameBuffer fb, int dx, int dy, bool flipX = false, int level = 16)
         {
+            if (level < 16) { BlitLevel(fb, dx, dy, flipX, level < 0 ? 0 : level); return; }
             var d = _d; var px = fb.Pixels; int stride = fb.Width;
             int cx0 = fb.ClipX0, cy0 = fb.ClipY0, cx1 = fb.ClipX1, cy1 = fb.ClipY1;
             for (int y = 0; y < Height; y++)
@@ -54,6 +55,35 @@ namespace Sango2.Data
                         int tx = flipX ? dx + Width - 1 - (x + i) : dx + x + i;
                         if (tx < cx0 || tx >= cx1) continue;
                         px[rowBase + tx] = (ushort)(d[p] | (d[p + 1] << 8));
+                    }
+                }
+            }
+        }
+
+        void BlitLevel(FrameBuffer fb, int dx, int dy, bool flipX, int level)
+        {
+            var d = _d; var px = fb.Pixels; int stride = fb.Width;
+            int cx0 = fb.ClipX0, cy0 = fb.ClipY0, cx1 = fb.ClipX1, cy1 = fb.ClipY1;
+            for (int y = 0; y < Height; y++)
+            {
+                int ty = dy + y;
+                if (ty < cy0) continue;
+                if (ty >= cy1) break;
+                int p = _rows[y];
+                int rowBase = ty * stride;
+                while (p + 2 <= d.Length)
+                {
+                    int x = d[p] | (d[p + 1] << 8);
+                    if (x == 0xFFFF) break;
+                    int n = d[p + 2] | (d[p + 3] << 8);
+                    p += 4;
+                    for (int i = 0; i < n; i++, p += 2)
+                    {
+                        int tx = flipX ? dx + Width - 1 - (x + i) : dx + x + i;
+                        if (tx < cx0 || tx >= cx1) continue;
+                        int c = d[p] | (d[p + 1] << 8);
+                        int r = ((c >> 11) & 31) * level >> 4, g = ((c >> 5) & 63) * level >> 4, b = (c & 31) * level >> 4;
+                        px[rowBase + tx] = (ushort)((r << 11) | (g << 5) | b);
                     }
                 }
             }
