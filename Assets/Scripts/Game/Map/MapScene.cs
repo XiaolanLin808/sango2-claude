@@ -33,6 +33,7 @@ namespace Sango2.Game.Map
             Objects.Data = d;
             MapWorld.RegisterHandlers();
             MapWorld.GameEnd = 0; MapWorld.ExitReq = 0;
+            Encounters.RunBattleScript = (x, y) => Script.Vm.Run(0, 0x3A, x, y, 0x1E);   // 0x40EAB8 / 0x40EC0A → EnterMapMoveCamera
             Gfx.PanelColour = 0x90; Gfx.PanelMode = 3;
             // MapEnter 0x41AC66
             G.LoadPanelTex("SHAPE\\MAP\\TEXTURE.TEX");

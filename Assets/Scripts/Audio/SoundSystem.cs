@@ -24,6 +24,9 @@ namespace Sango2.Audio
 
         public float MusicVolume = 0.8f, SfxVolume = 1f;
 
+        /// <summary>Applies <see cref="MusicVolume"/> to the playing track.</summary>
+        public void RefreshMusicVolume() { if (_music != null) _music.volume = MusicVolume; }
+
         void Awake()
         {
             _music = gameObject.AddComponent<AudioSource>();

@@ -25,7 +25,7 @@ namespace Sango2.Game.Script
         /// <summary>Battle brightness DAT_0048E520 (16 = normal).</summary>
         public static int Brightness = 16;
         /// <summary>DAT_0048CD28, the MENU\C4 option.</summary>
-        public static int OptionC4;
+        public static int OptionC4 = 1;   // 0x48CD28, Effect (效果開關), default on
 
         static Vm.Native[] T => Vm.Natives;
 

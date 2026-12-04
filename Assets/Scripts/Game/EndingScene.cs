@@ -45,7 +45,7 @@ namespace Sango2.Game
                 {
                     // 0x42FE60: the ending unlocks the FLAGS=1 generals for later games (saved with the settings).
                     Model.Scenario.GlobalOptions |= 1;
-                    PlayerPrefs.SetInt("sango2.options", Model.Scenario.GlobalOptions); PlayerPrefs.Save();
+                    Settings.Save();
                     Root.Sound.StopMusic();
                     Menus.CloseAll();
                     // MOVIE\END. would play here.

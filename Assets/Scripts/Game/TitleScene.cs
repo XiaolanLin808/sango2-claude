@@ -19,7 +19,7 @@ namespace Sango2.Game
         protected override void OnEnter()
         {
             Gfx.PanelColour = 0x8F; Gfx.PanelMode = 1;      // 0x437DE7 msg 1
-            Model.Scenario.GlobalOptions = UnityEngine.PlayerPrefs.GetInt("sango2.options", 0);   // registry 0x42FE1C
+            Settings.Load(); Settings.Apply(Root.Sound);   // registry 0x42FDEA
             Root.Sound.Play("SILENCE");
             Root.Sound.StopMusic();
             _main = new MainMenu(this);
