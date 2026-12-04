@@ -135,6 +135,9 @@ namespace Sango2.Tests
                 var fb = new FrameBuffer(40, 20);
                 f.Draw(fb, new byte[] { 0xA4, 0xA4 }, 0, 0, 0xFFFF);
                 Assert.Greater(fb.Pixels.Count(p => p == 0xFFFF), 10, "中 must set some pixels");
+                var one = new FrameBuffer(40, 20);
+                f.Draw(one, new byte[] { 0xA4, 0x40 }, 0, 0, 0xFFFF);
+                Assert.Greater(one.Pixels.Count(p => p == 0xFFFF), 5, "一 (A440) is glyph 0 and must draw");
             }
         }
 

@@ -145,7 +145,8 @@ namespace Sango2.Game.Map
             if (MapWorld.GameEnd != 0 && !MapWorld.MessagesBusy())
             {
                 if (MapWorld.GameEnd == 2) MapWorld.GameEnd = 4;
-                else FadeOutThen(() => Root.Switch(new TitleScene()));   // states 5 (ending) / 6 (game over) not ported yet
+                else if (MapWorld.GameEnd == 4) { MapWorld.GameEnd = 0; FadeOutThen(() => Root.Switch(new EndingScene())); }     // state 5
+                else if (MapWorld.GameEnd == 1) { MapWorld.GameEnd = 0; FadeOutThen(() => Root.Switch(new GameOverScene())); }   // state 6
             }
         }
 

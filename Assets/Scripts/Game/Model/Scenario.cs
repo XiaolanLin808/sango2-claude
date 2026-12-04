@@ -26,6 +26,8 @@ namespace Sango2.Game.Model
         public int TotalGeneral;       // 0x4BD3A8
         public int TotalCity;          // 0x4BD278
         public int Options;            // 0x4BD3A0 (bit 0: also load FLAGS=1 generals)
+        /// <summary>0x4BD3A0 as kept in the registry (0x42FE1C); copied into every loaded scenario.</summary>
+        public static int GlobalOptions;
         public King Player;            // 0x4A64F0
         public int CheatFlags;         // 0x4A79C8
 
@@ -74,6 +76,7 @@ namespace Sango2.Game.Model
         {
             var sc = new Scenario(db);
             if (faceExists != null) sc.FaceExists = faceExists;
+            sc.Options = GlobalOptions;
             foreach (var it in db.Items) it.Owned = 0;       // 0x408680
             sc.ParseSystem(ini);
             sc.ParseKings(ini);

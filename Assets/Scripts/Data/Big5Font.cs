@@ -46,8 +46,7 @@ namespace Sango2.Data
             else return -1;
             int cell = (lead - 0x81) * 157 + t;
             if (cell >= _index.Length) return -1;
-            int g = _index[cell];
-            return g == 0 && cell != 0 ? -1 : g;
+            return _index[cell];   // glyph 0 is real: it is 一 (A440), the first common character
         }
 
         /// <summary>Width in pixels of a Big5 byte string.</summary>

@@ -28,6 +28,8 @@ namespace Sango2.Platform
             for (int i = 0; i < args.Length; i++) if (args[i] == "-sango2-warprep") WarPrep = true;
             for (int i = 0; i < args.Length; i++) if (args[i] == "-sango2-charge") Charge = true;
             for (int i = 0; i + 1 < args.Length; i++) if (args[i] == "-sango2-battletime") int.TryParse(args[i + 1], out BattleTime);
+            for (int i = 0; i + 1 < args.Length; i++)   // -sango2-cheat 0xNN: the original's debug flags 0x4A79C8
+                if (args[i] == "-sango2-cheat") Sango2.Game.Map.MapWorld.CheatFlags = Convert.ToInt32(args[i + 1], 16);
             for (int i = 0; i < args.Length - 1; i++)
             {
                 if (args[i] == "-sango2-click")
