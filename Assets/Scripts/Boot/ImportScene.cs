@@ -36,54 +36,68 @@ namespace Sango2.Boot
             ushort[] bars = { Sango2.Data.FrameBuffer.Rgb(255, 0, 0), Sango2.Data.FrameBuffer.Rgb(0, 255, 0),
                               Sango2.Data.FrameBuffer.Rgb(0, 0, 255), Sango2.Data.FrameBuffer.Rgb(255, 255, 255) };
             for (int i = 0; i < 4; i++) fb.FillRect(x0 + 8 + i * 40, 462, 32, 10, bars[i]);
-        }
-
-        static Font _cjk;
-        static bool _cjkChecked;
-
-        /// <summary>The default IMGUI font lacks many simplified Chinese glyphs on iOS; use a system CJK font.</summary>
-        static Font CjkFont(int size)
-        {
-            if (_cjk == null && !_cjkChecked)
+            if (d.TextLayer != null)
             {
-                _cjkChecked = true;
-                // Same font list as the in-game text overlay; the default IMGUI font shows many simplified
-                // characters as boxes on iOS. Kept only if it really has CJK glyphs.
-                var f = Font.CreateDynamicFontFromOSFont(new[] { "PingFang SC", "Heiti SC", "STHeiti", "Hiragino Sans GB", "Microsoft YaHei", "SimHei", "Noto Sans CJK SC" }, size);
-                if (f != null)
-                {
-                    f.RequestCharactersInTexture("国游戏音", size);
-                    bool ok = f.GetCharacterInfo('游', out var ci, size) && ci.maxX - ci.minX > size / 3;
-                    Debug.Log($"[Sango2] import screen font: CJK probe {(ok ? "ok" : "failed")} ({ci.maxX - ci.minX}x{ci.maxY - ci.minY} at {size})");
-                    if (ok) _cjk = f;
-                }
+                // The "check again" button frame (its label is system-font text, the click area an invisible IMGUI button).
+                var b = ButtonRect(d);
+                float sx = fb.Width / d.ScreenRect.width, sy = fb.Height / d.ScreenRect.height;
+                int bx = Mathf.RoundToInt((b.x - d.ScreenRect.x) * sx), by = Mathf.RoundToInt((b.y - (Screen.height - d.ScreenRect.yMax)) * sy);
+                int bw = Mathf.RoundToInt(b.width * sx), bhh = Mathf.RoundToInt(b.height * sy);
+                fb.FillRect(bx, by, bw, bhh, Sango2.Data.FrameBuffer.Rgb(40, 44, 70));
+                fb.FillRect(bx, by, bw, 1, gold); fb.FillRect(bx, by + bhh - 1, bw, 1, gold);
+                fb.FillRect(bx, by, 1, bhh, gold); fb.FillRect(bx + bw - 1, by, 1, bhh, gold);
             }
-            return _cjk;   // null keeps the skin's default font
         }
+
+        static Rect Area(Sango2.Platform.GameDisplay d)
+        {
+            var r = d.ScreenRect;   // IMGUI uses a top-left origin.
+            return new Rect(r.x + r.width * 0.06f, Screen.height - r.yMax + r.height * 0.06f, r.width * 0.88f, r.height * 0.88f);
+        }
+        static int FontPx(Sango2.Platform.GameDisplay d) => Mathf.Max(14, Mathf.RoundToInt(d.ScreenRect.height / 26f));
+        static Rect ButtonRect(Sango2.Platform.GameDisplay d)
+        {
+            var a = Area(d); float bh = FontPx(d) * 2.4f;
+            return new Rect(a.x, a.yMax - bh, a.width, bh);
+        }
+
+        const string Body =
+            "本应用不包含游戏资源。请把你自己的游戏文件复制到本应用的文件夹：\n" +
+            "This app does not include the game's files. Copy your own copy into this app's folder:\n\n" +
+            "  • Sango2.PAK  (必需 / required)\n" +
+            "  • MP3 文件夹 (背景音乐, 可选 / music, optional)\n" +
+            "  • Shape 文件夹 (头像包等补丁, 可选 / face packs, optional)\n\n" +
+            "iPhone: 文件 App → 我的 iPhone → 三国群英传2\n" +
+            "Files app → On My iPhone → Sango2   ·   or Finder → iPhone → Files on a Mac\n\n";
 
         public override void OnGUI()
         {
-            var r = Root.Display.ScreenRect;
-            // IMGUI uses a top-left origin.
-            var area = new Rect(r.x + r.width * 0.06f, Screen.height - r.yMax + r.height * 0.06f, r.width * 0.88f, r.height * 0.88f);
-            int fs = Mathf.Max(14, Mathf.RoundToInt(r.height / 26f));
+            var area = Area(Root.Display);
+            int fs = FontPx(Root.Display);
+            var layer = Root.Display.TextLayer;
+            if (layer != null)
+            {
+                // Unity's IMGUI text cannot load the iOS CJK system font (labels vanish) and its default font
+                // shows simplified characters as boxes, so the text goes through the system-font text layer.
+                var br = ButtonRect(Root.Display); float bh = br.height, by = br.y;
+                if (GUI.Button(br, GUIContent.none, GUIStyle.none)) Root.TryOpenData();
+                if (Event.current.type != EventType.Repaint) return;
+                var white = new Color32(235, 235, 235, 255); var gold = new Color32(240, 200, 90, 255);
+                float y = area.y;
+                y += layer.Queue("三国群英传2 — 需要游戏数据 / Game data needed", area.x, y, area.width, Mathf.RoundToInt(fs * 1.25f), gold) + fs * 0.5f;
+                y += layer.Queue(Body + "Data folder: " + Application.persistentDataPath, area.x, y, area.width, fs, white);
+                const string label = "已复制, 重新检测 / Check again";
+                layer.Queue(label, area.center.x - layer.Measure(label, fs) / 2, by + (bh - fs * 1.2f) / 2, area.width, fs, white);
+                return;
+            }
             if (_style == null)
             {
-                _style = new GUIStyle(GUI.skin.label) { wordWrap = true, richText = true, font = CjkFont(fs) };
-                _button = new GUIStyle(GUI.skin.button) { font = CjkFont(fs) };
+                _style = new GUIStyle(GUI.skin.label) { wordWrap = true, richText = true };
+                _button = new GUIStyle(GUI.skin.button);
             }
             _style.fontSize = fs; _button.fontSize = fs;
             GUILayout.BeginArea(area);
-            GUILayout.Label(
-                "<b>三国群英传2 — 需要游戏数据 / Game data needed</b>\n\n" +
-                "本应用不包含游戏资源。请把你自己的游戏文件复制到本应用的文件夹：\n" +
-                "This app does not include the game's files. Copy your own copy into this app's folder:\n\n" +
-                "  • <b>Sango2.PAK</b>  (必需 / required)\n" +
-                "  • <b>MP3</b> 文件夹 (背景音乐, 可选 / music, optional)\n" +
-                "  • <b>Shape</b> 文件夹 (头像包等补丁, 可选 / face packs, optional)\n\n" +
-                "iPhone: 文件 App → 我的 iPhone → 三国群英传2\n" +
-                "Files app → On My iPhone → Sango2   ·   or Finder → iPhone → Files on a Mac\n\n" +
-                "Data folder: " + Application.persistentDataPath, _style);
+            GUILayout.Label("<b>三国群英传2 — 需要游戏数据 / Game data needed</b>\n\n" + Body + "Data folder: " + Application.persistentDataPath, _style);
             GUILayout.Space(fs);
             if (GUILayout.Button("已复制, 重新检测 / Check again", _button, GUILayout.Height(fs * 2.4f))) Root.TryOpenData();
             GUILayout.EndArea();

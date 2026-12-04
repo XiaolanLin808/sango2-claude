@@ -34,6 +34,10 @@ namespace Sango2.Platform
         readonly HashSet<char> _seen20 = new HashSet<char>(), _seen15 = new HashSet<char>();
         float _scaleFor = -1; int _fs20, _fs15;
 
+        // Plain Unicode strings in screen pixels (top-left origin), for screens drawn outside the framebuffer.
+        struct Free { public string S; public float X, Y; public int Px; public Color32 C; }
+        readonly List<Free> _free = new List<Free>(), _freeShown = new List<Free>();
+
         public bool Ok => _font != null;
 
         public TextOverlay()
@@ -58,6 +62,42 @@ namespace Sango2.Platform
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
             _go.transform.position = new Vector3(0, 0, -1f);
+        }
+
+        /// <summary>Width in screen pixels of <paramref name="s"/> at <paramref name="px"/>.</summary>
+        public float Measure(string s, int px)
+        {
+            _font.RequestCharactersInTexture(s, px);
+            float w = 0;
+            foreach (char ch in s) if (_font.GetCharacterInfo(ch, out var ci, px)) w += ci.advance;
+            return w;
+        }
+
+        /// <summary>
+        /// Queues text at (x, yTop) in screen pixels with a top-left origin (IMGUI coordinates), wrapped at
+        /// <paramref name="maxW"/> and at '\n'. Call every frame (Repaint only). Returns the height used.
+        /// </summary>
+        public float Queue(string s, float x, float yTop, float maxW, int px, Color32 c)
+        {
+            float lineH = px * 1.45f, y = yTop;
+            foreach (var para in s.Split('\n'))
+            {
+                var line = new StringBuilder(); float w = 0;
+                _font.RequestCharactersInTexture(para, px);
+                foreach (char ch in para)
+                {
+                    float a = _font.GetCharacterInfo(ch, out var ci, px) ? ci.advance : 0;
+                    if (w + a > maxW && line.Length > 0)
+                    {
+                        _free.Add(new Free { S = line.ToString(), X = x, Y = y, Px = px, C = c });
+                        line.Clear(); w = 0; y += lineH;
+                    }
+                    line.Append(ch); w += a;
+                }
+                if (line.Length > 0) _free.Add(new Free { S = line.ToString(), X = x, Y = y, Px = px, C = c });
+                y += lineH;
+            }
+            return y - yTop;
         }
 
         /// <summary>Font pixel size whose 国 ink is <paramref name="inkPx"/> tall.</summary>
@@ -91,6 +131,9 @@ namespace Sango2.Platform
                 if (g.Size >= 20) { if (_seen20.Add(g.Ch)) _chars20.Append(g.Ch); }
                 else if (_seen15.Add(g.Ch)) _chars15.Append(g.Ch);
             }
+            // Strings queued from OnGUI arrive after this frame's build: show the last complete set.
+            if (_free.Count > 0) { _freeShown.Clear(); _freeShown.AddRange(_free); _free.Clear(); }
+            foreach (var f in _freeShown) _font.RequestCharactersInTexture(f.S, f.Px);
             _font.RequestCharactersInTexture(_chars20.ToString(), _fs20);
             _font.RequestCharactersInTexture(_chars15.ToString(), _fs15);
             _font.GetCharacterInfo(Ref, out var ref20, _fs20);
@@ -126,6 +169,21 @@ namespace Sango2.Platform
                 var c = Rgb(g.Color);
                 _c.Add(c); _c.Add(c); _c.Add(c); _c.Add(c);
                 _tri.Add(b); _tri.Add(b + 2); _tri.Add(b + 1); _tri.Add(b); _tri.Add(b + 3); _tri.Add(b + 2);
+            }
+            foreach (var f in _freeShown)
+            {
+                float pen = f.X, baseY = Screen.height - f.Y - f.Px * 0.88f;
+                foreach (char ch in f.S)
+                {
+                    if (!_font.GetCharacterInfo(ch, out var ci, f.Px)) continue;
+                    int b = _v.Count;
+                    _v.Add(new Vector3(pen + ci.minX, baseY + ci.minY)); _v.Add(new Vector3(pen + ci.maxX, baseY + ci.minY));
+                    _v.Add(new Vector3(pen + ci.maxX, baseY + ci.maxY)); _v.Add(new Vector3(pen + ci.minX, baseY + ci.maxY));
+                    _uv.Add(ci.uvBottomLeft); _uv.Add(ci.uvBottomRight); _uv.Add(ci.uvTopRight); _uv.Add(ci.uvTopLeft);
+                    _c.Add(f.C); _c.Add(f.C); _c.Add(f.C); _c.Add(f.C);
+                    _tri.Add(b); _tri.Add(b + 2); _tri.Add(b + 1); _tri.Add(b); _tri.Add(b + 3); _tri.Add(b + 2);
+                    pen += ci.advance;
+                }
             }
             _mesh.Clear();
             _mesh.SetVertices(_v); _mesh.SetUVs(0, _uv); _mesh.SetColors(_c); _mesh.SetTriangles(_tri, 0);

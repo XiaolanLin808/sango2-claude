@@ -30,6 +30,8 @@ namespace Sango2.Platform
         Mesh _quad;
         GameObject _quadGo;
         TextOverlay _text;
+        /// <summary>The system-font text layer, or null when the device has no CJK font.</summary>
+        internal TextOverlay TextLayer => _text;
         ushort[] _upload;
 
         void Awake()
