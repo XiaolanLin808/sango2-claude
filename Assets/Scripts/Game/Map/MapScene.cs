@@ -194,6 +194,7 @@ namespace Sango2.Game.Map
                         k =>
                         {
                             if (k == 0) InfoScreens.OpenPowerMap(G, Menus, null);      // 0x41F302
+                            else if (k == 1) PalaceCommands.OpenFinder(G, Menus, FinderPick);   // 0x41EFB4
                             else Debug.Log("[Map] system menu item not ported yet: " + k);
                         });
                     Menus.Open(_system);
@@ -210,6 +211,23 @@ namespace Sango2.Game.Map
         }
 
         SystemMenu _system;
+
+        /// <summary>0x41F08E msg 4: centre on the general's city (city menu) or troop (army menu) via script 0x3A.</summary>
+        void FinderPick(Model.General g)
+        {
+            if (g.City != null)
+            {
+                MapWorld.SelCity = g.City;
+                Script.Vm.Run(0, 0x3A, g.City.X, g.City.Y);
+                OpenCityMenu(false);
+            }
+            else if (g.Troop != null)
+            {
+                MapWorld.SelCity = null; MapWorld.SelTroop = g.Troop;
+                Script.Vm.Run(0, 0x3A, g.Troop.X, g.Troop.Y);
+                Army().Open(Menus);
+            }
+        }
         ArmyUi _army;
 
         ArmyUi Army()

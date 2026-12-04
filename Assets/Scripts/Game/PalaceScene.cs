@@ -20,6 +20,9 @@ namespace Sango2.Game
             var st = Session.State;
             st.BloodJoinScriptPending = false;               // 0x4A64B4 = 0
             FadeIn();                                        // 0x46B580
+            YearEnd.KingYearAi = (sc, k) => Domestic.KingYear(sc, k);   // 0x402711
+            Domestic.Message = (g, text) => Messages.Show(0, g?.Face == null ? null : G.Shape(g.Face), text);
+            Domestic.SearchTalk = r => Script.Vm.Run(0, 5, r);      // 0x41F740(0, 5, result)
             YearEnd.Advance(st);                             // 0x4238AF
             Script.Natives.Ensure(Root.Data, Root.Sound.Play);
             Script.Vm.Run(0, 52);                                    // EnterPolicy
@@ -171,7 +174,10 @@ namespace Sango2.Game
                             p.G.PushClip(m.CurX, m.CurY, m.W, m.H);
                             p.G.PushClip(r.X, r.Y, r.W, r.H);
                             bool hi = IsSelected;
-                            p.G.Text(r.X, r.Y, ExeStrings.PalaceCommands[Param], hi ? Gfx.Highlight : Gfx.White, hi ? Gfx.HighlightShadow : Gfx.Grey);
+                            if (Param == 0 && Session.State.AutonomyUsed)   // 0x48B378 with the disabled colours
+                                p.G.Text(r.X, r.Y, ExeStrings.PalaceCommands[0], hi ? (ushort)0x2104 : Gfx.Grey, hi ? Gfx.Grey : (ushort)0x2104);
+                            else
+                                p.G.Text(r.X, r.Y, ExeStrings.PalaceCommands[Param], hi ? Gfx.Highlight : Gfx.White, hi ? Gfx.HighlightShadow : Gfx.Grey);
                             p.G.PopClip(); p.G.PopClip();
                             return;
                         }
@@ -206,8 +212,23 @@ namespace Sango2.Game
                             p.ClosePalaceMenus();
                             InfoScreens.OpenPowerMap(p.G, ms, _ => p.OpenPalaceMenus());
                             return;
+                        case 0:   // 自治施行 0x427893
+                            if (Session.State.AutonomyUsed) return;
+                            p.Root.Sound.Play("ACCEPT");
+                            Domestic.Autonomy(Session.State.Player);   // 0x427701
+                            Session.State.AutonomyUsed = true;
+                            return;
+                        case 1:   // 搜索 0x426508
+                        case 2:   // 開發 0x4279EB
+                            p.Root.Sound.Play("ACCEPT");
+                            PalaceCommands.OpenDomestic(p.G, ms, Param == 2, p.ClosePalaceMenus, p.OpenPalaceMenus);
+                            return;
+                        case 3:   // 使用物品 0x4240CF
+                            p.Root.Sound.Play("ACCEPT");
+                            PalaceCommands.OpenItems(p.G, ms, p.ClosePalaceMenus, p.OpenPalaceMenus);
+                            return;
                         default:
-                            // 自治施行 / 搜索 / 開發 / 使用物品 / 進度存檔 / 進度讀取: being ported.
+                            // 進度存檔 / 進度讀取: being ported.
                             p.Root.Sound.Play("ACCEPT");
                             return;
                     }
