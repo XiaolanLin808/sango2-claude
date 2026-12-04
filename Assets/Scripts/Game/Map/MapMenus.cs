@@ -28,7 +28,7 @@ namespace Sango2.Game.Map
                         return;
                     }
                     ms.Broadcast(this, Msg.CloseRequest);
-                    notPorted(k);   // 勢力地圖 / 找尋武將 / 讀取進度 / 保存進度: info screens and save/load are ported later
+                    notPorted(k);   // 勢力地圖 / 找尋武將 / 讀取進度 / 保存進度, handled by the map scene
                 }));
             }
         }

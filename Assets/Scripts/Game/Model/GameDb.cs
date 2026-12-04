@@ -4,8 +4,8 @@ namespace Sango2.Game.Model
 {
     /// <summary>
     /// Tables loaded once at startup: items from SANGO.INI (0x42F11E → 0x42ECCC) and battle/strategist skills
-    /// from MAGIC.INI (0x42F3C8). Other SANGO.INI sections (0x42E2E7, 0x42E400, 0x42E353, 0x42E945, 0x42EB5C)
-    /// are not ported yet.
+    /// from MAGIC.INI (0x42F3C8). The other SANGO.INI sections are fonts (0x42E400, read by Big5Font from fixed
+    /// files), the script list (0x42EB5C, fixed SYSTEM.SO/MAGIC.SO) and system values (0x42E2E7/0x42E353).
     /// </summary>
     public sealed class GameDb
     {

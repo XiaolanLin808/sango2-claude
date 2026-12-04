@@ -23,8 +23,19 @@ namespace Sango2.Game
             YearEnd.KingYearAi = (sc, k) => Domestic.KingYear(sc, k);   // 0x402711
             Domestic.Message = (g, text) => Messages.Show(0, g?.Face == null ? null : G.Shape(g.Face), text);
             Domestic.SearchTalk = r => Script.Vm.Run(0, 5, r);      // 0x41F740(0, 5, result)
-            YearEnd.Advance(st);                             // 0x4238AF
             Script.Natives.Ensure(Root.Data, Root.Sound.Play);
+            YearEnd.Advance(st);                             // 0x4238AF
+            // 0x423476 starts ChildGenTalkNew (script 10) for each BLOOD join of the player king during the advance.
+            var vm = Script.Vm.G;
+            for (int k = 0; k < st.BloodJoins.Count && 31 + 2 * k < vm.Length; k++)
+            {
+                var (joiner, relative) = st.BloodJoins[k];
+                vm[4] = Script.Val.Int(k + 1);                                 // G[4]++
+                vm[30 + 2 * k] = Script.Val.Ref(joiner);
+                vm[31 + 2 * k] = Script.Val.Ref(relative);
+                vm[9] = Script.Val.Ref(relative.King?.Ruler);
+                Script.Vm.Run(0, 10, k);
+            }
             Script.Vm.Run(0, 52);                                    // EnterPolicy
             _overview = new OverviewMenu(this);
             _commands = new CommandMenu(this);
