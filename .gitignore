@@ -1,0 +1,42 @@
+# Unity
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+*.csproj
+*.sln
+*.slnx
+*.user
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+.vs/
+.vscode/
+.idea/
+.utmp/
+crashlytics-buildid.txt
+sysinfo.txt
+
+# Never commit game data: it is copyrighted and the player supplies their own copy.
+*.PAK
+*.pak
+*.SHP
+*.shp
+*.mp3
+*.MP3
+*.SAV
+*.sav
+/GameData/
+
+# Unity license files
+*.ulf
+*.alf
