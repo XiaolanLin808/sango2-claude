@@ -149,6 +149,22 @@ public static class Sango2Build
         }
     }
 
+    /// <summary>
+    /// Unity Remote 5 on an iPhone over USB (Windows needs iTunes / Apple Devices): picks the iOS device, sends
+    /// full-resolution PNG frames so text stays sharp, and opens the game scene ready for Play.
+    /// </summary>
+    [MenuItem("Sango2/Setup Unity Remote (iPhone)")]
+    public static void SetupRemote()
+    {
+        EnsureScene();
+        EditorSettings.unityRemoteDevice = "Any iOS Device";
+        EditorSettings.unityRemoteCompression = "PNG";
+        EditorSettings.unityRemoteResolution = "Normal";
+        EditorSceneManager.OpenScene(ScenePath);
+        AssetDatabase.SaveAssets();
+        Debug.Log("[Sango2Build] Unity Remote: Any iOS Device, PNG, Normal; scene " + ScenePath);
+    }
+
     [MenuItem("Sango2/Build Windows Test")]
     public static void BuildWindows()
     {
