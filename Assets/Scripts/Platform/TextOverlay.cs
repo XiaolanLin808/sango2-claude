@@ -40,6 +40,13 @@ namespace Sango2.Platform
         {
             _font = Font.CreateDynamicFontFromOSFont(OsFonts, 32);
             if (_font == null) return;
+            // Without a CJK system font the glyphs would come out empty: keep the bitmap font then.
+            _font.RequestCharactersInTexture("国将", 64);
+            if (!_font.GetCharacterInfo('国', out var probe, 64) || probe.maxX - probe.minX < 8 || probe.maxY - probe.minY < 8)
+            {
+                Debug.LogWarning("[Sango2] no CJK system font; text stays bitmap");
+                _font = null; return;
+            }
             _mat = new Material(Resources.Load<Shader>("Sango2Text")) { mainTexture = _font.material.mainTexture, renderQueue = 4001 };
             _mesh.MarkDynamic();
             _go = new GameObject("Text");
