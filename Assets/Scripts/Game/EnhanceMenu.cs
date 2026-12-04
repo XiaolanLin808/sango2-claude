@@ -101,7 +101,7 @@ namespace Sango2.Game
                             return;
                         }
                         _m.Label(Labels[Param], LabelsAscii[Param], r.X + 8, r.Y + 6, white, Gfx.White);
-                        _m.Label("◀ " + Value(Param, false) + " ▶", Value(Param, true), r.X + 150, r.Y + 6,
+                        _m.Label("〈 " + Value(Param, false) + " 〉", Value(Param, true), r.X + 150, r.Y + 6,
                             new Color32(240, 205, 120, 255), Gold);
                         return;
                     }

@@ -125,7 +125,8 @@ namespace Sango2.Game
                 {
                     case Msg.Draw:
                     {
-                        if (menu.HideItems) return;
+                        // The system-font layer draws above every menu, so show the button only while nothing covers it.
+                        if (menu.HideItems || ms.Current != menu) return;
                         var r = ScreenRect;
                         bool hi = Contains(ms.Event.X, ms.Event.Y);
                         t.G.Dim(r.X, r.Y, r.W, r.H);

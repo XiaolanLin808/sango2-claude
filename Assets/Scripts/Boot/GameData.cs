@@ -59,14 +59,13 @@ namespace Sango2.Boot
 
         public static string LocatePak(out string root)
         {
+            // Sango2.pkz is the compressed copy the app ships (with the portrait packs); it wins over a Sango2.PAK
+            // in any folder, such as one copied to Documents for an older build.
+            foreach (var name in new[] { "Sango2.pkz", "Sango2.PAK" })
             foreach (var r in CandidateRoots())
             {
-                // Sango2.pkz is the compressed copy the iOS build ships; the original Sango2.PAK works too.
-                foreach (var name in new[] { "Sango2.pkz", "Sango2.PAK" })
-                {
-                    var p = FindFile(r, name);
-                    if (p != null && PakArchive.LooksValid(p)) { root = r; return p; }
-                }
+                var p = FindFile(r, name);
+                if (p != null && PakArchive.LooksValid(p)) { root = r; return p; }
             }
             root = null;
             return null;
