@@ -73,6 +73,9 @@ namespace Sango2.Game
             Menus.Draw();
         }
 
+        /// <summary>0x433A39 ends in SwitchState(state 3): a loaded game always restarts in the palace.</summary>
+        internal void LoadSlot(int slot) => FadeOutThen(() => { if (SaveMenus.LoadInto(Root.Data, slot)) Root.Switch(new PalaceScene()); });
+
         /// <summary>0x427FD6 → 0x41BBF5: start the map year and switch to state 1.</summary>
         void EndDomestic()
         {
@@ -227,9 +230,15 @@ namespace Sango2.Game
                             p.Root.Sound.Play("ACCEPT");
                             PalaceCommands.OpenItems(p.G, ms, p.ClosePalaceMenus, p.OpenPalaceMenus);
                             return;
-                        default:
-                            // 進度存檔 / 進度讀取: being ported.
+                        case 6:   // 進度存檔 0x4288C3
                             p.Root.Sound.Play("ACCEPT");
+                            p.ClosePalaceMenus();
+                            ms.Open(new SaveMenus.SlotMenu(p.G, n => p.Root.Sound.Play(n), true) { OnClose = p.OpenPalaceMenus });
+                            return;
+                        case 7:   // 進度讀取 0x42893E
+                            p.Root.Sound.Play("ACCEPT");
+                            p.ClosePalaceMenus();
+                            ms.Open(new SaveMenus.SlotMenu(p.G, n => p.Root.Sound.Play(n), false) { OnLoad = p.LoadSlot });
                             return;
                     }
                 }

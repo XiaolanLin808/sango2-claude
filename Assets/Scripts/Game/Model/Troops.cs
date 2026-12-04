@@ -48,6 +48,17 @@ namespace Sango2.Game.Model
             t.Serial = 0;
         }
 
+        /// <summary>Free slots, top of the stack first (save games).</summary>
+        public int[] FreeSlots() { var a = new int[_free.Count]; int i = 0; foreach (var t in _free) a[i++] = t.Slot; return a; }
+
+        /// <summary>Restores the used list and the free stack (save games); <paramref name="free"/> is top first.</summary>
+        public void Restore(int[] used, int[] free)
+        {
+            _used.Clear(); _free.Clear();
+            foreach (var s in used) _used.Add(Slots[s]);
+            for (int i = free.Length - 1; i >= 0; i--) _free.Push(Slots[free[i]]);
+        }
+
         /// <summary>0x438810: troop by id (slot | serial&lt;&lt;16), null if freed or reused.</summary>
         public Troop ById(int id)
         {

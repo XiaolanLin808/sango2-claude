@@ -49,6 +49,12 @@ namespace Sango2.Game
 
         int _lastSel = -1;
 
+        internal void LoadSlot(int slot) => FadeOutThen(() =>
+        {
+            if (SaveMenus.LoadInto(Root.Data, slot)) Root.Switch(new PalaceScene());
+            else { Menus.CloseAll(); StartMenu(); }
+        });
+
         void StartMenu()
         {
             // Sub-state 1 would play MOVIE\START here.
@@ -137,8 +143,17 @@ namespace Sango2.Game
                                     menu.HideItems = true;
                                 });
                                 return;
-                            case 2:   // load game (0x48AF38)
-                                ms.Open(new LoadMenu(t));
+                            case 2:   // load game 0x41E42E: fade, hide the title items, open 0x48AF38
+                                t.FadeOutThen(() =>
+                                {
+                                    menu.HideItems = true;
+                                    var m = new SaveMenus.SlotMenu(t.G, n => t.Root.Sound.Play(n), false, true, true) { OnLoad = t.LoadSlot };
+                                    m.OnCancel = () => t.FadeOutThen(() =>   // 0x80000: back to the title menu, music 4
+                                    {
+                                        ms.Close(m); menu.HideItems = false; t.Root.Sound.PlayMusic(4);
+                                    });
+                                    ms.Open(m);
+                                });
                                 return;
                             case 3:   // settings (0x489B38)
                                 ms.Open(new SettingsMenu(t));

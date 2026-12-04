@@ -195,6 +195,8 @@ namespace Sango2.Game.Map
                         {
                             if (k == 0) InfoScreens.OpenPowerMap(G, Menus, null);      // 0x41F302
                             else if (k == 1) PalaceCommands.OpenFinder(G, Menus, FinderPick);   // 0x41EFB4
+                            else if (k == 2) Menus.Open(new SaveMenus.SlotMenu(G, n => Root.Sound.Play(n), false) { OnLoad = LoadSlot });   // 0x41F3A1
+                            else if (k == 3) Menus.Open(new SaveMenus.SlotMenu(G, n => Root.Sound.Play(n), true));                         // 0x41F426
                             else Debug.Log("[Map] system menu item not ported yet: " + k);
                         });
                     Menus.Open(_system);
@@ -211,6 +213,8 @@ namespace Sango2.Game.Map
         }
 
         SystemMenu _system;
+
+        void LoadSlot(int slot) => FadeOutThen(() => { if (SaveMenus.LoadInto(Root.Data, slot)) Root.Switch(new PalaceScene()); });
 
         /// <summary>0x41F08E msg 4: centre on the general's city (city menu) or troop (army menu) via script 0x3A.</summary>
         void FinderPick(Model.General g)
