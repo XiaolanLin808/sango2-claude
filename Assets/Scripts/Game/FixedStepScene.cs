@@ -21,6 +21,7 @@ namespace Sango2.Game
         public override void Enter()
         {
             G = new Gfx(Root);
+            Messages.G = G; Messages.Menus = Menus; Messages.Reset();
             OnEnter();
         }
 
@@ -82,11 +83,11 @@ namespace Sango2.Game
                 X = p.Pos.x - Root.Display.CenterX, Y = p.Pos.y,
                 LeftClick = p.Click, RightClick = p.RightDown,
                 Moved = true, LeftHeld = p.LeftHeld,
-                Escape = Input.GetKeyDown(KeyCode.Escape)
+                Escape = Input.GetKeyDown(KeyCode.Escape), Space = Input.GetKeyDown(KeyCode.Space)
             };
             p.Click = false; p.RightDown = false;       // consume: one event per click
             Menus.Input(e);
-            if (e.Escape) Menus.Input(e, Msg.Key);
+            if (e.Escape || e.Space) Menus.Input(e, Msg.Key);
         }
 
         const float FadeOutDelay = 0x40;   // 1/1024 s per level step

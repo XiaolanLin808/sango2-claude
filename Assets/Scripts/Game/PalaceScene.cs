@@ -57,6 +57,7 @@ namespace Sango2.Game
         protected override void LogicTick()
         {
             // 0x41F77F script tick (not ported); reopen the palace menus whenever nothing is open.
+            Messages.Drain();
             if (!Menus.Any) OpenPalaceMenus();
         }
 

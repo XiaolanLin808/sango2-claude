@@ -14,7 +14,7 @@ namespace Sango2.UI
     public struct InputEvent
     {
         public int X, Y;
-        public bool LeftClick, RightClick, Escape;
+        public bool LeftClick, RightClick, Escape, Space;
         public bool Moved;      // 0x40000000: pointer position update (hover)
         public bool LeftHeld;   // 1: left button held (scrollbar thumb drag)
     }

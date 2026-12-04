@@ -39,7 +39,9 @@ namespace Sango2.Game.Map
             _map = G.Shape("MAP\\CHINAMAP");
             _mask = d.Pak.Read("SHAPE\\MAP\\CHINAMAP1.MSK");
             Encounters.BattlefieldAt = BattlefieldAt;
-            MapWorld.Message = (g, text) => Debug.Log("[Map] message: " + Big5.Show(text));
+            MapWorld.Message = (g, text) => Messages.Show(0, g?.Face == null ? null : G.Shape(g.Face), text);
+            MapWorld.MessagesBusy = Messages.Busy;
+            Encounters.LevelMessage = null;
             bool first = St.FirstPalace;
             MapWorld.Enter(first);
             if (Encounters.PendingReport)
@@ -82,6 +84,7 @@ namespace Sango2.Game.Map
                 MapWorld.GeneralsTick();
                 Input();
                 if (Menus.Any) { Encounters.Count = 0; ExitChecks(); return; }
+                Messages.Drain();
                 Menus.Tick();
                 Encounters.Resolve();
                 MapWorld.TurnChecks();
@@ -90,6 +93,7 @@ namespace Sango2.Game.Map
             else
             {
                 Input();
+                Messages.Drain();
                 Menus.Tick();
             }
             ExitChecks();
