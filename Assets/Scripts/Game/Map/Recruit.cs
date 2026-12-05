@@ -87,11 +87,16 @@ namespace Sango2.Game.Map
         void PlaceSlider(int row)
         {
             var s = _list.Slider;
-            s.Y = row * 0x16 + 0x26;
+            int y = row * 0x16 + 0x26;
+            bool moved = s.Y != y || s.Gen != _cur;
+            s.Y = y;
             var g = _cur; if (g == null) return;
             int total = g.InfantryMax + g.CavalryMax;
             int step = total / 5; if (step == 0) step = 1;
-            s.Setup(total + step, step, g.Infantry + g.Cavalry);
+            // The rows re-place the slider on every draw; a drag in progress survives that unless the slider
+            // actually moved to another row or general (it used to be cancelled the frame after the press).
+            s.Setup(total + step, step, g.Infantry + g.Cavalry, moved);
+            s.Gen = g;
         }
 
         void Select(int idx)
@@ -283,6 +288,20 @@ namespace Sango2.Game.Map
                         else { g.Panel(CurX + 4, CurY + 4, 0x212, 0xFD); g.Draw("MENU\\D3_1F", CurX, CurY); }
                         return;
                     case Msg.Activate: if (HasSelection) _r.Select(Sel); return;
+                    case Msg.Mouse:
+                    {
+                        // Port (touch): the slider keeps the input for a whole drag, and a press a little above or
+                        // below its 13-pixel bar still grabs it.
+                        var sr = Slider.ScreenRect;
+                        bool near = ms.Event.X > sr.X && ms.Event.X < sr.X + sr.W && ms.Event.Y > sr.Y - 6 && ms.Event.Y < sr.Y + sr.H + 6;
+                        if (Slider.Dragging || (ms.Event.LeftDown && near && Slider.Live))
+                        {
+                            int si = Items.IndexOf(Slider);
+                            if (Selected != si) { if (Selected >= 0 && Selected < Items.Count) Items[Selected].Handle(Msg.HoverOut, ms); Selected = si; }
+                            return;
+                        }
+                        break;
+                    }
                     case Msg.Tick:
                         Animate(ms);
                         if (Top != _r._lastTop) { _r.PlaceSlider(_r._curIdx - Top); _r._lastTop = Top; }
@@ -363,14 +382,17 @@ namespace Sango2.Game.Map
             int Track => W - 0x24;
             int ThumbPx => System.Math.Max(4, Track * _thumb / _range);
             int ThumbPos => _dragging ? _pos : _value * Track / _range;
-            bool Live => !_r._narrow && Y >= 0x11 && Y <= 0x101;
+            public bool Live => !_r._narrow && Y >= 0x11 && Y <= 0x101;
+            public bool Dragging => _dragging;
 
-            public void Setup(int range, int thumb, int value)   // 0x41D916
+            public General Gen;   // the general the slider was last placed for
+
+            public void Setup(int range, int thumb, int value, bool resetDrag = true)   // 0x41D916
             {
                 _range = range < 1 ? 1 : range;
                 _thumb = thumb > _range ? _range : thumb;
                 _value = value;
-                _dragging = false;
+                if (resetDrag) _dragging = false;
             }
 
             void Sync() { var g = _r._cur; if (g != null) _value = g.Infantry + g.Cavalry; }   // 0x41D9A0
@@ -411,7 +433,7 @@ namespace Sango2.Game.Map
                             DragTo(_pos * _range / Track);
                             return;
                         }
-                        if (y < -3 || y > H + 3 || x < 0 || x >= W) return;
+                        if (y < -6 || y > H + 6 || x < 0 || x >= W) return;
                         // Port: a press on the track grabs the thumb (jumping under the finger) and the hold drags it;
                         // the soldiers are drafted/released on lift, as in the original drag. The original grabbed
                         // only on a click right on the thumb and stepped one soldier on the rest of the track.
