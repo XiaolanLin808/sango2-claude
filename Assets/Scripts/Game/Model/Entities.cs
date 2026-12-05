@@ -163,7 +163,7 @@ namespace Sango2.Game.Model
         public byte[] Name = System.Array.Empty<byte>();   // +0x00
         public ushort Flags;                     // +0x14 Attrib | Type
         public short WeaponType, WeaponObject, SearchType, Sort;   // +0x16 .. +0x1C
-        public short Rate = 100;                 // +0x1E
+        public short Rate;                       // +0x1E: 100 when an [ITEM] section omits it; 0 for ids with no section (never found)
         public short Owned;                      // +0x20
         public string Sprite;                    // +0x26
         public short Level;                      // +0x36

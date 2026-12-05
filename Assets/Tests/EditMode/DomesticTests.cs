@@ -64,6 +64,15 @@ namespace Sango2.Tests
         }
 
         [Test]
+        public void PickItem_NeverFindsIdsWithoutAnItemSection()
+        {
+            // only ids 3 and 9 are "defined" (Rate as the [ITEM] loader sets it); the rest keep the table's zeros
+            _db.Items[3].Rate = 100; _db.Items[9].Rate = 100;
+            var g = new General { Level = 5 };
+            for (int n = 0; n < 200; n++) { int id = Domestic.PickItem(g); Assert.IsTrue(id == 3 || id == 9, $"picked {id}"); }
+        }
+
+        [Test]
         public void UseItem_SwapsTheWeaponThroughTheStore()
         {
             var k = new King();

@@ -267,6 +267,10 @@ namespace Sango2.Game.Model
                 t.Obj = null; t.FlagObj = null;
             }
             for (int i = 0; i < 128; i++) sc.Db.Items[i].Owned = r.ReadInt16();
+            // Builds before the ItemDef.Rate fix found items SANGO.INI does not define (no name, no use): drop them.
+            foreach (var k in sc.Kings)
+                for (int i = 0; i < k.Store.Length; i++)
+                    if (k.Store[i] != 0 && (sc.Db.Item(i)?.Name.Length ?? 0) == 0) k.Store[i] = 0;
             // 0x4339D6 FixGovernors
             foreach (var c in sc.Cities)
                 if (c.Governor != null && c.Governor.King != c.Owner) Scenario.SetCityKing(c, c.Governor.King);
