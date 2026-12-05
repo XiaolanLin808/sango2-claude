@@ -11,9 +11,10 @@ namespace Sango2.Game
     {
         public static int Music = 128, Sound = 128;   // defaults of 0x486DA8: Status 0, Sound 128, Music 128, Effect 1
 
-        // Port-only display options (the 画面增强 page, EnhanceMenu).
+        // Port-only display options. Fixed to the enhanced look (there is no menu for them), so they are not
+        // read from or written to PlayerPrefs.
         /// <summary>0 original portraits; 1, 2, 3 the bundled 三国志10 / 11 / 12 packs.</summary>
-        public static int Portraits;
+        public static int Portraits = 2;
         /// <summary>0 xBR (smooth edges), 1 sharp pixels, 2 soft.</summary>
         public static int Upscaler;
         /// <summary>One logic step per display frame at 60 Hz (no periodic double step).</summary>
@@ -27,10 +28,6 @@ namespace Sango2.Game
             Sound = PlayerPrefs.GetInt("sango2.sound", 128);
             Script.Natives.OptionC4 = PlayerPrefs.GetInt("sango2.c4", 1);
             Model.Scenario.GlobalOptions = PlayerPrefs.GetInt("sango2.options", 0);
-            Portraits = PlayerPrefs.GetInt("sango2.portraits", 0);
-            Upscaler = PlayerPrefs.GetInt("sango2.upscaler", 0);
-            SmoothMotion = PlayerPrefs.GetInt("sango2.smooth", 1) != 0;
-            SideFill = PlayerPrefs.GetInt("sango2.sidefill", 1) != 0;
             ApplyDisplay();
         }
 
@@ -49,10 +46,6 @@ namespace Sango2.Game
             PlayerPrefs.SetInt("sango2.sound", Sound);
             PlayerPrefs.SetInt("sango2.c4", Script.Natives.OptionC4);
             PlayerPrefs.SetInt("sango2.options", Model.Scenario.GlobalOptions);
-            PlayerPrefs.SetInt("sango2.portraits", Portraits);
-            PlayerPrefs.SetInt("sango2.upscaler", Upscaler);
-            PlayerPrefs.SetInt("sango2.smooth", SmoothMotion ? 1 : 0);
-            PlayerPrefs.SetInt("sango2.sidefill", SideFill ? 1 : 0);
             PlayerPrefs.Save();
         }
 
@@ -140,6 +133,19 @@ namespace Sango2.Game
                 if (click && !_music) Boot.GameRoot.Instance?.Sound.Play("ACCEPT");
             }
 
+            void DragTo(int x)
+            {
+                _thumb = System.Math.Max(0, System.Math.Min(Track - ThumbLen, _dragThumb + x - _dragX));
+                DragValue();
+            }
+
+            void DragValue()
+            {
+                int v = (_thumb + Track / (Total * 2)) * Total / Track;
+                if (_thumb + ThumbLen >= Track) v = Total - Page;
+                Set(v, false);
+            }
+
             public override void Handle(int msg, MenuSystem ms)
             {
                 var g = _m.G;
@@ -163,23 +169,26 @@ namespace Sango2.Game
                         int x = ms.Event.X - r.X, y = ms.Event.Y - r.Y;
                         if (_dragging)
                         {
-                            if (ms.Event.LeftHeld)
-                            {
-                                _thumb = System.Math.Max(0, System.Math.Min(Track - ThumbLen, _dragThumb + x - _dragX));
-                                return;
-                            }
+                            if (ms.Event.LeftHeld) { DragTo(x); return; }
                             _dragging = false;   // 0x10000 on release
-                            int v = (_thumb + Track / (Total * 2)) * Total / Track;
-                            if (_thumb + ThumbLen == Track) v = Total - Page;
-                            Set(v, false);
+                            DragValue();
                             return;
                         }
-                        if (!ms.Event.LeftClick || y < 0 || y >= H || x < 0 || x >= W) return;
+                        if (y < -4 || y >= H + 4 || x < 0 || x >= W) return;
+                        // Port: a press on the track grabs the thumb (jumping under the finger) and the hold drags it,
+                        // with the volume following; the original grabbed only on a click right on the thumb.
+                        if (ms.Event.LeftDown && x >= 0x12 && x < W - 0x12)
+                        {
+                            int at = x - 0x12;
+                            _dragX = x;
+                            _dragThumb = at >= ThumbPos && at < ThumbPos + ThumbLen ? ThumbPos : at - ThumbLen / 2;
+                            _dragging = true;
+                            DragTo(x);
+                            return;
+                        }
+                        if (!ms.Event.LeftClick) return;
                         if (x < 0x12) Set(Value - 0x10, true);
                         else if (x >= W - 0x12) Set(Value + 0x10, true);
-                        else if (x < ThumbPos + 0x12) Set(Value - 0x10, true);
-                        else if (x < ThumbPos + 0x12 + ThumbLen) { _dragging = true; _dragX = x; _dragThumb = _thumb = ThumbPos; }
-                        else Set(Value + 0x10, true);
                         return;
                     }
                 }

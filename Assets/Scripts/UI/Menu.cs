@@ -18,6 +18,7 @@ namespace Sango2.UI
         public bool LeftClick, RightClick, Escape, Space;
         public bool Moved;      // 0x40000000: pointer position update (hover)
         public bool LeftHeld;   // 1: left button held (scrollbar thumb drag)
+        public bool LeftDown;   // the press that starts a hold (sliders grab on it, so press-and-drag works on touch)
     }
 
     /// <summary>

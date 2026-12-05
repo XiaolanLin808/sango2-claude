@@ -148,36 +148,46 @@ namespace Sango2.UI
                     int y = ms.Event.Y - r.Y;
                     if (_dragging)
                     {
+                        if (ms.Event.LeftHeld) { DragTo(l, y); return; }
                         int track = H - 0x30;
-                        if (ms.Event.LeftHeld)
-                        {
-                            _thumbPos = y + (_dragStartThumb - _dragStartY);
-                            if (_thumbPos < 0) { _thumbPos = 0; _value = 0; }
-                            else if (_thumbPos + _thumbLen < track) _value = (_thumbPos + track / (_total << 1)) * _total / track;
-                            else { _thumbPos = track - _thumbLen; _value = _total - _page; }
-                            Changed(l);
-                            return;
-                        }
                         _dragging = false;
                         _value = (_thumbPos + track / (_total << 1)) * _total / track;
-                        if (_thumbPos + _thumbLen == track) _value = _total - _page;
+                        if (_thumbPos + _thumbLen >= track) _value = _total - _page;
+                        if (_value < 0) _value = 0;
                         Changed(l);
+                        return;   // the release that ends a drag is not also a click on the track
                     }
-                    if (ms.Event.LeftClick && (uint)(ms.Event.X - r.X) < (uint)W)
+                    bool inX = ms.Event.X - r.X >= -6 && ms.Event.X - r.X < W + 6;
+                    // Port: the press on the track grabs the thumb (it jumps under the finger when the press is
+                    // beside it) and the hold drags it, so a list scrolls by press-and-drag on a touch screen. The
+                    // original only grabbed on a click right on the thumb and paged on the rest of the track.
+                    if (ms.Event.LeftDown && inX && y >= 0x18 && y < H - 0x18 && _total > _page)
+                    {
+                        int at = y - 0x18;
+                        _dragging = true; _dragStartY = y;
+                        _dragStartThumb = at >= _thumbPos && at < _thumbPos + _thumbLen ? _thumbPos : at - _thumbLen / 2;
+                        DragTo(l, y);
+                        return;
+                    }
+                    if (ms.Event.LeftClick && inX)
                     {
                         if (y >= 0 && y < 0x18) { StepRows(l, -1); _upPressed = true; }
-                        else if (y >= 0 && y < H - 0x18)
-                        {
-                            if (y < _thumbPos + 0x18) Page(l, -1);
-                            else if (y < _thumbPos + 0x18 + _thumbLen) { _dragging = true; _dragStartY = y; _dragStartThumb = _thumbPos; }
-                            else Page(l, 1);
-                        }
-                        else if (y >= 0 && y < H) { StepRows(l, 1); _downPressed = true; }
+                        else if (y >= H - 0x18 && y < H) { StepRows(l, 1); _downPressed = true; }
                     }
                     return;
                 }
             }
             base.Handle(msg, ms);
+        }
+
+        void DragTo(ListMenu l, int y)                 // thumb drag (0x41D446 mouse-held path)
+        {
+            int track = H - 0x30;
+            _thumbPos = y + (_dragStartThumb - _dragStartY);
+            if (_thumbPos < 0) { _thumbPos = 0; _value = 0; }
+            else if (_thumbPos + _thumbLen < track) _value = (_thumbPos + track / (_total << 1)) * _total / track;
+            else { _thumbPos = track - _thumbLen; _value = _total - _page; }
+            Changed(l);
         }
 
         void Changed(ListMenu l)                       // 0x10000 in 0x4261DE

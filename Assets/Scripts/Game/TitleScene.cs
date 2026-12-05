@@ -90,7 +90,6 @@ namespace Sango2.Game
                 Add(new MainButton(0x15C, 0xB6, 0x7D, 0x1C, 2));
                 Add(new MainButton(0xB2, 0xD3, 0x80, 0x1D, 3));
                 Add(new MainButton(0x159, 0xD2, 0x80, 0x1E, 4));
-                Add(new EnhanceButton(264, 252, 112, 28));
                 InitialSelected = 0;
             }
 
@@ -110,38 +109,6 @@ namespace Sango2.Game
             }
 
             internal TitleScene Title => _t;
-        }
-
-        /// <summary>画面增强 (port only): opens the display options page.</summary>
-        sealed class EnhanceButton : MenuItem
-        {
-            public EnhanceButton(int x, int y, int w, int h) : base(x, y, w, h) { }
-
-            public override void Handle(int msg, MenuSystem ms)
-            {
-                var menu = (MainMenu)Parent;
-                var t = menu.Title;
-                switch (msg)
-                {
-                    case Msg.Draw:
-                    {
-                        // The system-font layer draws above every menu, so show the button only while nothing covers it.
-                        if (menu.HideItems || ms.Current != menu) return;
-                        var r = ScreenRect;
-                        bool hi = Contains(ms.Event.X, ms.Event.Y);
-                        t.G.Dim(r.X, r.Y, r.W, r.H);
-                        var c = hi ? new UnityEngine.Color32(150, 255, 255, 255) : new UnityEngine.Color32(255, 255, 255, 255);
-                        if (!t.Root.Display.QueueText("画面增强", t.G.OriginX + r.X + 20, r.Y + 3, 18, c))
-                            t.G.Text(r.X + 20, r.Y + 8, "Display", Gfx.White, Gfx.Grey);
-                        return;
-                    }
-                    case Msg.Activate:
-                        t.Root.Sound.Play("ACCEPT");
-                        ms.Open(new EnhanceMenu(t.G, n => t.Root.Sound.Play(n)));
-                        return;
-                }
-                base.Handle(msg, ms);
-            }
         }
 
         /// <summary>Main menu buttons (0x41E2E9 / 0x41E42E / 0x41E4F3 / 0x41EE5E): MENU\MAIN0nA, B when highlighted.</summary>

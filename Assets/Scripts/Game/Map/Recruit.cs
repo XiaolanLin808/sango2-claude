@@ -411,11 +411,23 @@ namespace Sango2.Game.Map
                             DragTo(_pos * _range / Track);
                             return;
                         }
-                        if (!ms.Event.LeftClick || y < -2 || y > H + 2 || x < 0 || x >= W) return;
+                        if (y < -3 || y > H + 3 || x < 0 || x >= W) return;
+                        // Port: a press on the track grabs the thumb (jumping under the finger) and the hold drags it;
+                        // the soldiers are drafted/released on lift, as in the original drag. The original grabbed
+                        // only on a click right on the thumb and stepped one soldier on the rest of the track.
+                        if (ms.Event.LeftDown && x >= 0x12 && x < W - 0x12)
+                        {
+                            int at = x - 0x12;
+                            _dragX = x;
+                            _dragPos = at >= ThumbPos && at < ThumbPos + ThumbPx ? ThumbPos : at - ThumbPx / 2;
+                            _dragging = true;
+                            _pos = System.Math.Max(0, System.Math.Min(Track - ThumbPx, _dragPos));
+                            return;
+                        }
+                        if (!ms.Event.LeftClick) return;
                         var cur = _r._cur;
-                        if (x < 0x12 || x - 0x12 < ThumbPos) { if (Release(cur)) Sync(); }
-                        else if (x >= W - 0x12 || x - 0x12 >= ThumbPos + ThumbPx) { if (_r.Draft(cur)) Sync(); }
-                        else { _dragging = true; _dragX = x; _dragPos = _pos = ThumbPos; }
+                        if (x < 0x12) { if (Release(cur)) Sync(); }
+                        else if (x >= W - 0x12) { if (_r.Draft(cur)) Sync(); }
                         return;
                     }
                 }

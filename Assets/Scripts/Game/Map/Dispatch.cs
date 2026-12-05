@@ -402,22 +402,26 @@ namespace Sango2.Game.Map
                         int x = ms.Event.X - r.X, y = ms.Event.Y - r.Y;
                         if (_dragging)
                         {
-                            if (ms.Event.LeftHeld)
-                            {
-                                _thumb = System.Math.Max(0, System.Math.Min(Track - ThumbLen, _dragThumb + x - _dragX));
-                                _v = _thumb * _max / Track;
-                                return;
-                            }
+                            if (ms.Event.LeftHeld) { DragTo(x); return; }
                             _dragging = false;
                             Release();
                             return;
                         }
-                        if (!ms.Event.LeftClick || y < -2 || y > H + 2 || x < 0 || x >= W) return;
+                        if (y < -8 || y > H + 8 || x < 0 || x >= W) return;
+                        // Port: a press on the track grabs the thumb (jumping under the finger) and the hold drags it;
+                        // the original grabbed only on a click right on the thumb and paged 1000 on the rest.
+                        if (ms.Event.LeftDown && x >= 0x12 && x < W - 0x12)
+                        {
+                            int at = x - 0x12;
+                            _dragX = x;
+                            _dragThumb = at >= ThumbPos && at < ThumbPos + ThumbLen ? ThumbPos : at - ThumbLen / 2;
+                            _dragging = true;
+                            DragTo(x);
+                            return;
+                        }
+                        if (!ms.Event.LeftClick) return;
                         if (x < 0x12) Step(-100);
                         else if (x >= W - 0x12) Step(100);
-                        else if (x - 0x12 < ThumbPos) Step(-1000);
-                        else if (x - 0x12 < ThumbPos + ThumbLen) { _dragging = true; _dragX = x; _dragThumb = _thumb = ThumbPos; }
-                        else Step(1000);
                         return;
                     }
                 }
@@ -430,6 +434,13 @@ namespace Sango2.Game.Map
                 if (_v < 0) _v = 0;
                 if (d > 0 && _max < _v + _page) _v = _max - _page;
                 _d._carry = _v;
+            }
+
+            void DragTo(int x)
+            {
+                _thumb = System.Math.Max(0, System.Math.Min(Track - ThumbLen, _dragThumb + x - _dragX));
+                _v = _thumb * _max / Track;
+                Release();     // the carried amount follows the thumb while it moves
             }
 
             void Release()     // 0x10000

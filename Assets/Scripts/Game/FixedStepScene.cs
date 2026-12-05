@@ -91,10 +91,10 @@ namespace Sango2.Game
             {
                 X = p.Pos.x - Root.Display.CenterX, Y = p.Pos.y,
                 LeftClick = p.Click, RightClick = p.RightDown,
-                Moved = true, LeftHeld = p.LeftHeld,
+                Moved = true, LeftHeld = p.LeftHeld, LeftDown = p.LeftDown,
                 Escape = Input.GetKeyDown(KeyCode.Escape), Space = Input.GetKeyDown(KeyCode.Space)
             };
-            p.Click = false; p.RightDown = false;       // consume: one event per click
+            p.Click = false; p.RightDown = false; p.LeftDown = false;   // consume: one event per click / press
             Menus.Input(e);
             if (e.Escape || e.Space) Menus.Input(e, Msg.Key);
         }
