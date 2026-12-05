@@ -42,3 +42,4 @@ sysinfo.txt
 /tests.log
 /tests.xml
 /.superpowers/
+__pycache__/
