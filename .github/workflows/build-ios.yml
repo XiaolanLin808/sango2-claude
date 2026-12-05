@@ -33,7 +33,7 @@ jobs:
           key: library-ios-${{ hashFiles('Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}-${{ github.sha }}
           restore-keys: library-ios-${{ hashFiles('Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}-
       - name: Stage compressed game data
-        # Sango2.pkz (LZMA blocks, same files + the three portrait packs) and the music at 128 kbps.
+        # Sango2.pkz (LZMA blocks, the same files) and the music at 128 kbps.
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
           python3 Tools/stage_data.py GameData Assets/StreamingAssets

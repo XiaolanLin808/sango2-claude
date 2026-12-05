@@ -109,14 +109,6 @@ namespace Sango2.Boot
             return s;
         }
 
-        /// <summary>Switches the portrait set (0 original, 1..3 the bundled packs) and drops cached sprites.</summary>
-        public void SetPortraits(int set)
-        {
-            if (Pak.Portraits == set) return;
-            Pak.Portraits = set;
-            _shpCache.Clear(); _lru.Clear();
-        }
-
         public void Dispose() => Pak?.Dispose();
     }
 }

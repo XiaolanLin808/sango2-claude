@@ -4,8 +4,9 @@
 
 * Sango2.PAK is rejoined from GameData/Sango2.PAK.part*, checked against GameData/Sango2.PAK.sha256, and
   rewritten as Sango2.pkz: the same files (byte for byte), grouped by folder into blocks of up to 256 KB
-  compressed with raw LZMA1 (lc=3 lp=0 pb=2), read by Assets/Scripts/Data/Lzma.cs + PakArchive.cs. The three
-  portrait packs in GameData/可选补丁 are added under P10\\, P11\\, P12\\ (selectable in the game).
+  compressed with raw LZMA1 (lc=3 lp=0 pb=2), read by Assets/Scripts/Data/Lzma.cs + PakArchive.cs.
+  Files under GameData/patches replace the PAK's file of the same path (the title backgrounds without the
+  1.05+ credits, made by Tools/clean_title.py).
   Every entry is decompressed again and compared before the file is written.
 * The MP3 music is re-encoded at 128 kbps with ffmpeg (libmp3lame) when ffmpeg is available; otherwise the
   original files are copied.
@@ -14,7 +15,6 @@ import hashlib, lzma, os, shutil, struct, subprocess, sys
 
 BLOCK = 1 << 18
 FILTERS = [{'id': lzma.FILTER_LZMA1, 'preset': 9 | lzma.PRESET_EXTREME, 'lc': 3, 'lp': 0, 'pb': 2, 'dict_size': BLOCK}]
-PACKS = [('P10', '三国志10头像包'), ('P11', '三国志11头像包'), ('P12', '三国志12头像包')]
 
 
 def read_pak(data):
@@ -37,19 +37,20 @@ def main():
     want = open(os.path.join(src, 'Sango2.PAK.sha256')).read().split()[0]
     if hashlib.sha256(pak).hexdigest() != want: sys.exit('Sango2.PAK checksum mismatch')
     entries = read_pak(pak)
-    base_count = len(entries)
 
-    patches = os.path.join(src, '可选补丁')
-    for prefix, folder_start in PACKS:
-        folder = next((d for d in os.listdir(patches) if d.startswith(folder_start)), None)
-        if folder is None: print('missing portrait pack', folder_start); continue
-        root = os.path.join(patches, folder)
-        shape = next(d for d in os.listdir(root) if d.lower() == 'shape')
-        for dp, _, fs in os.walk(os.path.join(root, shape)):
-            for f in fs:
-                if not f.lower().endswith('.shp'): continue
-                rel = os.path.relpath(os.path.join(dp, f), os.path.join(root, shape)).replace(os.sep, '\\').upper()
-                entries.append((prefix + '\\SHAPE\\' + rel, open(os.path.join(dp, f), 'rb').read()))
+    # GameData/patches/<path> replaces the PAK file of the same path (e.g. the title backgrounds without the
+    # 1.05+ credits, Tools/clean_title.py). Only existing files can be replaced.
+    patch_root = os.path.join(src, 'patches')
+    patched = {}
+    for dp, _, fs in os.walk(patch_root):
+        for f in fs:
+            rel = os.path.relpath(os.path.join(dp, f), patch_root).replace(os.sep, '\\').upper()
+            patched[rel] = open(os.path.join(dp, f), 'rb').read()
+    names = {n.upper() for n, _ in entries}
+    missing = set(patched) - names
+    if missing: sys.exit('patches for files not in the PAK: ' + ', '.join(sorted(missing)))
+    entries = [(n, patched.get(n.upper(), d)) for n, d in entries]
+    if patched: print('patched:', ', '.join(sorted(patched)))
 
     # blocks: whole files of one folder, in name order, up to BLOCK bytes (a bigger file gets its own block)
     entries.sort(key=lambda e: e[0].upper())
@@ -88,7 +89,7 @@ def main():
         for comp in packed: f.write(comp)
     old = os.path.join(dst, 'Sango2.PAK')
     if os.path.exists(old): os.remove(old)
-    print(f'Sango2.pkz: {base_count} game files + {len(index) - base_count} portrait files, {len(blocks)} blocks, '
+    print(f'Sango2.pkz: {len(index)} files, {len(blocks)} blocks, '
           f'{len(pak) / 1048576:.1f} MB -> {os.path.getsize(out) / 1048576:.1f} MB')
 
     mp3_src, mp3_dst = os.path.join(src, 'MP3'), os.path.join(dst, 'MP3')

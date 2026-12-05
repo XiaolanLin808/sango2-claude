@@ -15,8 +15,7 @@ namespace Sango2.Data
     /// It also reads Sango2.pkz, the compressed copy the iOS build ships (Tools/stage_data.py): "PKZ1", u32 entry
     /// count, u32 block count; per block u32 offset, u32 packed size, u32 raw size; per entry u8 name length, the
     /// name, u32 block, u32 offset in block, u32 size. Blocks are raw LZMA1 (<see cref="Lzma"/>) of up to 256 KB of
-    /// whole files from one folder; decoded blocks are kept in a small LRU cache. Entries under P10\, P11\, P12\
-    /// are the optional portrait packs, used for SHAPE\FACE\ when <see cref="Portraits"/> selects one.
+    /// whole files from one folder; decoded blocks are kept in a small LRU cache.
     /// </summary>
     public sealed class PakArchive : IDisposable
     {
@@ -25,14 +24,9 @@ namespace Sango2.Data
         struct Block { public long Offset; public int Packed, Raw; }
 
         readonly Block[] _blocks;   // null for a raw PAK
-        readonly Dictionary<string, Entry> _packs = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
         readonly Dictionary<int, byte[]> _blockCache = new Dictionary<int, byte[]>();
         readonly LinkedList<int> _blockLru = new LinkedList<int>();
         const int BlockCacheMax = 48;   // up to 12 MB of decoded blocks
-
-        /// <summary>0 = the original portraits; 1, 2, 3 = the 三国志10 / 11 / 12 packs (when the archive has them).</summary>
-        public int Portraits;
-        public bool HasPortraitPacks { get; private set; }
 
         readonly FileStream _stream;
         readonly Dictionary<string, Entry> _entries = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
@@ -61,8 +55,7 @@ namespace Sango2.Data
                 {
                     string name = Encoding.ASCII.GetString(br.ReadBytes(br.ReadByte()));
                     var e = new Entry { Name = name, Block = br.ReadInt32(), Offset = br.ReadUInt32(), Size = br.ReadUInt32() };
-                    if (name.Length > 4 && name[0] == 'P' && name[3] == '\\') { _packs[Normalize(name)] = e; HasPortraitPacks = true; }
-                    else _entries[Normalize(name)] = e;
+                    _entries[Normalize(name)] = e;
                 }
                 return;
             }
@@ -135,10 +128,7 @@ namespace Sango2.Data
             string norm = Normalize(name);
             string ov = OverridePath(norm);
             if (ov != null) return File.ReadAllBytes(ov);
-            Entry e;
-            if (Portraits > 0 && norm.StartsWith("SHAPE\\FACE\\", StringComparison.Ordinal)
-                && _packs.TryGetValue("P" + (9 + Portraits) + "\\" + norm, out e)) { }
-            else if (!_entries.TryGetValue(norm, out e)) return null;
+            if (!_entries.TryGetValue(norm, out var e)) return null;
             var buf = new byte[e.Size];
             lock (_lock)
             {

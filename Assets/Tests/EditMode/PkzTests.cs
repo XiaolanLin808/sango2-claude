@@ -5,9 +5,15 @@ using Sango2.Data;
 
 namespace Sango2.Tests
 {
-    /// <summary>The compressed Sango2.pkz (Tools/stage_data.py) holds exactly the files of the original PAK.</summary>
+    /// <summary>
+    /// The compressed Sango2.pkz (Tools/stage_data.py) holds exactly the files of the original PAK, except the
+    /// GameData/patches replacements (the title backgrounds without the 1.05+ credits).
+    /// </summary>
     public class PkzTests
     {
+        static readonly System.Collections.Generic.HashSet<string> Patched = new System.Collections.Generic.HashSet<string>
+            { @"SHAPE\MENU\TITLEBG.SHP", @"SHAPE\MENU\TITLEBG2.SHP" };
+
         static string RawPak()
         {
             var dir = Environment.GetEnvironmentVariable("SANGO2_DIR");
@@ -36,29 +42,16 @@ namespace Sango2.Tests
                 {
                     var a = raw.Read(e.Name); var b = pkz.Read(e.Name);
                     Assert.IsNotNull(b, e.Name);
+                    if (Patched.Contains(e.Name.ToUpperInvariant()))
+                    {
+                        Assert.AreEqual(a.Length, b.Length, e.Name);
+                        CollectionAssert.AreNotEqual(a, b, e.Name + " should be the GameData/patches copy");
+                        continue;
+                    }
                     CollectionAssert.AreEqual(a, b, e.Name);
                     bytes += a.Length;
                 }
                 UnityEngine.Debug.Log($"[PkzTests] {raw.Count} entries, {bytes / 1048576} MB identical, {sw.ElapsedMilliseconds} ms");
-            }
-        }
-
-        [Test]
-        public void Portraits_SwitchFaceFilesOnly()
-        {
-            using (var pkz = new PakArchive(Pkz()))
-            {
-                if (!pkz.HasPortraitPacks) Assert.Ignore("no portrait packs staged");
-                var orig = pkz.Read("SHAPE\\FACE\\FACE001.SHP");
-                var menu = pkz.Read("SHAPE\\MENU\\C4.SHP");
-                for (int set = 1; set <= 3; set++)
-                {
-                    pkz.Portraits = set;
-                    var f = pkz.Read("SHAPE\\FACE\\FACE001.SHP");
-                    Assert.IsNotNull(f);
-                    CollectionAssert.AreNotEqual(orig, f, "set " + set);
-                    CollectionAssert.AreEqual(menu, pkz.Read("SHAPE\\MENU\\C4.SHP"));
-                }
             }
         }
     }

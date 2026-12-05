@@ -13,8 +13,6 @@ namespace Sango2.Game
 
         // Port-only display options. Fixed to the enhanced look (there is no menu for them), so they are not
         // read from or written to PlayerPrefs.
-        /// <summary>0 original portraits; 1, 2, 3 the bundled 三国志10 / 11 / 12 packs.</summary>
-        public static int Portraits = 2;
         /// <summary>0 xBR (smooth edges), 1 sharp pixels, 2 soft.</summary>
         public static int Upscaler;
         /// <summary>One logic step per display frame at 60 Hz (no periodic double step).</summary>
@@ -36,7 +34,6 @@ namespace Sango2.Game
         {
             var root = Boot.GameRoot.Instance;
             if (root == null) return;
-            root.Data?.SetPortraits(root.Data.Pak.HasPortraitPacks ? Portraits : 0);
             if (root.Display != null) root.Display.Upscaler = Upscaler;
         }
 
