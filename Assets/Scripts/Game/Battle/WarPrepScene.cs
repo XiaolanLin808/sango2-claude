@@ -266,21 +266,25 @@ namespace Sango2.Game.Battle
         void DrawKit(General gen, bool leftSide, int x, int y)
         {
             // Wide screens: the blurred margin beside the 640 panel (left for the left-hand army, right for the right-hand).
-            int margin = G.OriginX;
-            if (margin >= 130) { x = leftSide ? -146 : 648; y = 36; }
+            bool margin = G.OriginX >= 130;
+            if (margin) { x = leftSide ? -146 : 648; y = 36; }
             var type = new System.Collections.Generic.List<byte>(LblType);
             type.AddRange(GenText.Force(gen.UseForce));
             Txt(x, y, type.ToArray());
             Txt(x, y + 0x12, LblSkill, 0xFFE0, Gfx.Grey);
-            int n = 0;
+            var names = new System.Collections.Generic.List<byte[]>();
+            int widest = 0;
             for (int i = 0; i < gen.Skills.Length; i++)
             {
-                int id = (sbyte)gen.Skills[i] & 0x7F;
                 if (gen.Skills[i] == 0) continue;
-                var nm = Session.Db?.Magic[id]?.Name; if (nm == null) continue;
-                Txt(x + (n & 1) * 0x3C, y + 0x24 + (n >> 1) * 0x12, nm);
-                n++;
+                var nm = Session.Db?.Magic[(sbyte)gen.Skills[i] & 0x7F]?.Name; if (nm == null) continue;
+                names.Add(nm); widest = System.Math.Max(widest, G.Measure(nm, 4));
             }
+            // One column in the margin (names must not run past the screen edge); under the 120-wide info panel two
+            // columns only when the widest name fits half of it.
+            int colW = widest + 8, cols = !margin && colW * 2 <= 120 ? 2 : 1;
+            for (int n = 0; n < names.Count; n++)
+                Txt(x + (n % cols) * colW, y + 0x26 + (n / cols) * 0x16, names[n]);
         }
 
         // ---- scroll bars 0x491000 (P) / 0x491060 (E) ------------------------------------------------------------
