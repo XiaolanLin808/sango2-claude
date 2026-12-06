@@ -256,7 +256,15 @@ namespace Sango2.Game.Battle.Engine
             switch (ord)
             {
                 case 0: Move(u, 0, 0, R6A0); FaceFront(u); break;
-                case 1: Move(u, fwd, 0, R5C8); break;
+                case 1:
+                    // Port addition: once within 3 columns of the enemy general on another row, close in on it (soldiers
+                    // already do via Reached/Toward); the original generals only walked their own row and passed each other.
+                    {
+                        var eg = Battlefield.OtherSide(u.Side);
+                        if (Reached(u) && eg.Y != u.Y && !Battlefield.IsDead(eg) && (eg.Flags & UF.LeftField) == 0) Toward(u, eg.X, eg.Y);
+                        else Move(u, fwd, 0, R5C8);
+                    }
+                    break;
                 case 2: u.Flags |= UF.FallBack; Move(u, -fwd, 0, R5C8); break;
                 case 8: Move(u, -fwd, 0, R658); u.Flags |= UF.Retreat; break;
             }
