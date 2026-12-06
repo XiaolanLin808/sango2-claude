@@ -108,6 +108,8 @@ namespace Sango2.Game.Map
 
         // ---- screens -----------------------------------------------------------------------------------------
 
+        static readonly byte[] SpiritFmt = { 0xA4, 0x68, 0xAE, 0xF0, 0x20, 0x20, 0x20, 0x25, 0x64 };   // 士氣   %d (Big5)
+
         /// <summary>Header 0x4878F8.</summary>
         sealed class Header : Menu
         {
@@ -130,6 +132,7 @@ namespace Sango2.Game.Map
                         void T(int x, int y, byte[] f, params object[] a) => g.Text(CurX + x, CurY + y, Big5Printf.Format(f, a), Gfx.White, Gfx.Grey);
                         var R = ExeStrings.Recruit;
                         if (gen != null) T(0x98, 0x12, ExeStrings.CityPanel[1], gen.Name);
+                        if (gen != null) T(0x98, 0x2A, SpiritFmt, (int)gen.Spirit);   // 士氣 right below the name
                         T(0x10A, 0x12, c.Flags == 2 ? ExeStrings.CityPanel[1] : ExeStrings.CityPanel[0], c.Name);
                         T(0x10A, 0x40, R[0], c.Defense);
                         if (gen != null)
