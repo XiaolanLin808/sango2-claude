@@ -39,6 +39,7 @@ namespace Sango2.Game.Battle
             AttachmentObjects.Register();
             EffectObjects.Register();
             CombatObjects.Sound3D = (o, n) => Root.Sound.Play(n);   // 0x469900 [I] no panning
+            Objects.Sound = (o, n) => Root.Sound.Play(n);           // 0x4698A0: animation-frame sounds ($name), e.g. a general's strike; [I] no panning
             Objects.FreeAll();                                       // [I] nothing of the previous state survives
             Battlefield.FrameCounter = () => Menus.Frame;            // 0x4A79C4
             Script.Natives.Ensure(d, Root.Sound.Play);
