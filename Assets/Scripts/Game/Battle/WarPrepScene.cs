@@ -258,13 +258,16 @@ namespace Sango2.Game.Battle
                     _s.Txt(x + 0x66 - bonus.Length * 8, y + 0xEC, bonus);
                     _s.Txt(x + 0x26, y + 0x10C, form); _s.Txt(x + 0x46, y + 0x12F, row);
                 }
-                _s.DrawKit(gen, x, y + 0x14C);
+                _s.DrawKit(gen, !_player, x, y + 0x14C);
             }
         }
 
-        /// <summary>Port addition: the selected general's troop type and learned special moves under the info panel.</summary>
-        void DrawKit(General gen, int x, int y)
+        /// <summary>Port addition: the selected general's troop type and learned special moves, in the side margin when the screen is wide enough, else under the info panel.</summary>
+        void DrawKit(General gen, bool leftSide, int x, int y)
         {
+            // Wide screens: the blurred margin beside the 640 panel (left for the left-hand army, right for the right-hand).
+            int margin = G.OriginX;
+            if (margin >= 130) { x = leftSide ? -146 : 648; y = 36; }
             var type = new System.Collections.Generic.List<byte>(LblType);
             type.AddRange(GenText.Force(gen.UseForce));
             Txt(x, y, type.ToArray());
