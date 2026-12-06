@@ -125,8 +125,9 @@ namespace Sango2.Game.Battle
             readonly Func<byte[]> _label;
             readonly Func<bool> _enabled;
             readonly Action<MenuSystem> _exec;
-            public Item(int y, Func<byte[]> label, Func<bool> enabled, Action<MenuSystem> exec, int x = 16, int w = 100, int h = 30)
-                : base(x, y, w, h) { _label = label; _enabled = enabled; _exec = exec; }
+            readonly bool _closeAfter;   // false: the command opens a dialog and closes the menu itself when confirmed
+            public Item(int y, Func<byte[]> label, Func<bool> enabled, Action<MenuSystem> exec, int x = 16, int w = 100, int h = 30, bool closeAfter = true)
+                : base(x, y, w, h) { _label = label; _enabled = enabled; _exec = exec; _closeAfter = closeAfter; }
 
             public override void Handle(int msg, MenuSystem ms)
             {
@@ -145,7 +146,7 @@ namespace Sango2.Game.Battle
                         return;
                     }
                     case Msg.Activate:
-                        if (_enabled()) { _exec(ms); ms.Broadcast(Parent, Msg.CloseRequest); }
+                        if (_enabled()) { _exec(ms); if (_closeAfter) ms.Broadcast(Parent, Msg.CloseRequest); }
                         return;
                 }
                 base.Handle(msg, ms);
@@ -167,7 +168,19 @@ namespace Sango2.Game.Battle
                 Add(new Item(ys[8], () => T.Sortie, () => CanSortie(S), _ => Sortie(S)));
                 Add(new Item(ys[9], () => Battlefield.CanGeneralHold(S) && (S.Cmd & SideCmd.HoldBack) != 0 ? T.GenWait : T.GenBack,
                     () => Battlefield.CanGeneralHold(S), _ => ToggleGeneralBack(S)));
-                Add(new Item(ys[10], () => T.Withdraw, () => CanWithdraw(S), _ => Withdraw(S)));
+                Add(new Item(ys[10], () => T.Withdraw, () => CanWithdraw(S), ConfirmWithdraw, closeAfter: false));
+            }
+
+            /// <summary>
+            /// Port: 全軍撤退 ends the battle for the whole army, so it asks first (the game's own Yes/No dialog).
+            /// No leaves the command menu open; Yes withdraws and closes it.
+            /// </summary>
+            void ConfirmWithdraw(MenuSystem ms)
+            {
+                var d = new ConfirmDialog(G, n => Sango2.Boot.GameRoot.Instance?.Sound.Play(n));
+                d.OnYes = () => { if (CanWithdraw(S)) Withdraw(S); ms.Broadcast(this, Msg.CloseRequest); };
+                ms.Open(d);
+                d.MoveTo(432, 288);   // beside the command menu, level with the 全軍撤退 line
             }
 
             void AddOrder(int y, int slot) =>
