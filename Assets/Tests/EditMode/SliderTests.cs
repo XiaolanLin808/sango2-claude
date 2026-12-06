@@ -38,6 +38,27 @@ namespace Sango2.Tests
             Assert.AreEqual(dragged, list.Top);
         }
 
+        sealed class Neighbour : MenuItem { public Neighbour(int x, int y, int w, int h) : base(x, y, w, h) { } }
+
+        [Test]
+        public void Drag_KeepsTheInput_WhenTheFingerLeavesTheBar()
+        {
+            var list = new ListMenu(0, 0, 640, 480) { Count = 30, VisibleRows = 9 };
+            var bar = list.Add(new ListScrollBarItem(new Gfx(null), 0, 0, 18, 300));
+            list.Add(new Neighbour(20, 0, 600, 300));   // the list rows next to the bar
+            var ms = new MenuSystem();
+            ms.Open(list);
+            ms.Input(new InputEvent { X = 9, Y = 150, LeftDown = true, LeftHeld = true, Moved = true });
+            int grabbed = list.Top;
+            Assert.Greater(grabbed, 0);
+            ms.Input(new InputEvent { X = 200, Y = 280, LeftHeld = true, Moved = true });   // finger drifted onto the rows
+            Assert.Greater(list.Top, grabbed, "still dragging the bar");
+            int dragged = list.Top;
+            ms.Input(new InputEvent { X = 200, Y = 280, Moved = true });                   // lift
+            ms.Input(new InputEvent { X = 200, Y = 40, LeftHeld = true, Moved = true });   // a later hold elsewhere is not a drag
+            Assert.AreEqual(dragged, list.Top);
+        }
+
         [Test]
         public void Arrows_StillStepOnTap()
         {

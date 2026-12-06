@@ -52,6 +52,12 @@ namespace Sango2.UI
             return r.X < x && x < r.X + r.W && r.Y < y && y < r.Y + r.H;
         }
 
+        /// <summary>
+        /// Port: true while a drag that started on this item is in progress. The menu keeps sending it the pointer even
+        /// when the finger has moved off it onto a neighbour (a thumb drag drifts off a thin bar on a touch screen).
+        /// </summary>
+        public virtual bool Capturing => false;
+
         public bool IsSelected => Parent != null && Parent.Selected >= 0 && Parent.Selected < Parent.Items.Count && Parent.Items[Parent.Selected] == this;
 
         /// <summary>Default item behaviour (0x41D160): a left click inside the item activates it.</summary>
@@ -297,6 +303,9 @@ namespace Sango2.UI
             if (cur == null) return;
             cur.LastTick = _tick;
             cur.Handle(msg, this);
+            if (cur == Current && msg == Msg.Mouse)
+                for (int i = 0; i < cur.Items.Count; i++)
+                    if (cur.Items[i].Capturing) { cur.Selected = i; break; }   // a drag keeps the input
             if (cur == Current && cur.Selected >= 0 && cur.Selected < cur.Items.Count)
                 cur.Items[cur.Selected].Handle(msg, this);
             if ((cur.Flags & 0x10) != 0) return;   // a modal current menu keeps input from stacked menus

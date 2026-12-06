@@ -362,6 +362,7 @@ namespace Sango2.Game.Map
             readonly Dispatch _d;
             int _v, _page, _max;
             bool _dragging; int _dragX, _dragThumb, _thumb;
+        public override bool Capturing => _dragging;
             public Slider(Dispatch d, int x, int y, int w, int h) : base(x, y, w, h) { _d = d; }
 
             int Track => W - 0x24;

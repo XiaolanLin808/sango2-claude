@@ -377,6 +377,7 @@ namespace Sango2.Game.Map
             readonly Recruit _r;
             int _range = 1, _thumb = 1, _value;
             bool _dragging; int _dragX, _dragPos, _pos;
+        public override bool Capturing => _dragging;
             public SoldierSlider(Recruit r, int x, int y, int w, int h) : base(x, y, w, h) { _r = r; }
 
             int Track => W - 0x24;

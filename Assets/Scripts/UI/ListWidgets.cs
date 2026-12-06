@@ -90,6 +90,7 @@ namespace Sango2.UI
         readonly Gfx _g;
         int _thumbPos, _thumbLen, _value, _page, _total;   // item +0x20, +0x2C, +0x28, +0x24, +0x30
         bool _dragging, _upPressed, _downPressed;
+        public override bool Capturing => _dragging;
         int _dragStartY, _dragStartThumb;
 
         public ListScrollBarItem(Gfx g, int x, int y, int w, int h) : base(x, y, w, h) { _g = g; }

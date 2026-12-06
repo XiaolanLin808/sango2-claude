@@ -114,6 +114,7 @@ namespace Sango2.Game
             const int Total = 0x10F, Page = 0x10;
             readonly SettingsMenu _m; readonly bool _music;
             bool _dragging; int _dragX, _dragThumb, _thumb;
+        public override bool Capturing => _dragging;
             public Volume(SettingsMenu m, int x, int y, int w, int h, bool music) : base(x, y, w, h) { _m = m; _music = music; }
 
             int Value { get => _music ? Settings.Music : Settings.Sound; set { if (_music) Settings.Music = value; else Settings.Sound = value; } }
