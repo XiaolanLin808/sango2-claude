@@ -19,7 +19,7 @@ namespace Sango2.Game
             if (times < 1 || times > 5) return false;
             var oldSt = Session.State; int oldTimes = Session.Times;
             Session.LoadScenario(d, times);
-            if (SaveGame.Load(Dir, slot, Session.State)) return true;
+            if (SaveGame.Load(Dir, slot, Session.State)) { AutoSave.Target = slot; return true; }
             Session.State = oldSt; Session.Times = oldTimes;   // keep playing the current game
             return false;
         }
@@ -75,6 +75,7 @@ namespace Sango2.Game
                             if (_save)
                             {
                                 SaveGame.Save(Dir, slot, Session.State, Session.Times);   // 0x433E68
+                                AutoSave.Target = slot;
                                 ms.Broadcast(this, Msg.CloseRequest);
                             }
                             else if (_slots[slot].valid)
