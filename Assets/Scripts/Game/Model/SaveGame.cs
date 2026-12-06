@@ -23,6 +23,23 @@ namespace Sango2.Game.Model
         /// <summary>0x48D88C: the label of an empty slot.</summary>
         public static readonly byte[] EmptyLabel = { 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0xA1, 0xD5, 0xAA, 0xC5, 0x20, 0xB0, 0x4F, 0x20, 0xBF, 0xFD, 0xA1, 0xD6, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20 };
 
+        /// <summary>True for the bytes of a save of this build: header magic/version and a known scenario number.</summary>
+        public static bool IsSave(byte[] d)
+        {
+            if (d == null || d.Length < HeaderSize + 8) return false;
+            if (BitConverter.ToUInt32(d, 0) != Magic || BitConverter.ToUInt32(d, 4) != Version) return false;
+            return true;
+        }
+
+        /// <summary>0-based slot of a name like SANGO03.SAV, else -1.</summary>
+        public static int SlotOfName(string name)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(name ?? "", @"^SANGO(\d\d)\.SAV$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (!m.Success) return -1;
+            int n = int.Parse(m.Groups[1].Value) - 1;
+            return n >= 0 && n < Slots ? n : -1;
+        }
+
         public static string PathOf(string dir, int slot) => System.IO.Path.Combine(dir, "SAVES", $"SANGO{slot + 1:00}.SAV");
 
         /// <summary>The description of 0x43207C: name, cities, generals, year.</summary>

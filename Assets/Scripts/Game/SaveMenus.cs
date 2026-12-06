@@ -37,6 +37,14 @@ namespace Sango2.Game
             {
                 _g = g; _sound = sound; _save = save; _titleBg = titleBg; _music = music;
                 Add(new Rows(g, 4, 54, 405, 258));
+                if (!save && Sango2.Platform.SaveBackup.Available) Add(new ImportButton(0x152, 8, 0x4A, 0x22));   // port: import save files
+            }
+
+            void RefreshSlots()
+            {
+                _slots = SaveGame.Scan(Dir);
+                Labels = new byte[_slots.Length][];
+                for (int i = 0; i < _slots.Length; i++) Labels[i] = _slots[i].label;
             }
 
             public override void Handle(int msg, MenuSystem ms)
@@ -45,9 +53,7 @@ namespace Sango2.Game
                 {
                     case Msg.Create:
                         Flags |= 6;
-                        _slots = SaveGame.Scan(Dir);
-                        Labels = new byte[_slots.Length][];
-                        for (int i = 0; i < _slots.Length; i++) Labels[i] = _slots[i].label;
+                        RefreshSlots();
                         Count = 10; Top = 0; VisibleRows = 10; RowHeight = 0x1A; Sel = 0;
                         SlideIn(_save ? -600 : -400, 0, 60, 0);
                         if (!_save && _music) Sango2.Boot.GameRoot.Instance?.Sound.PlayMusic(3);
@@ -92,6 +98,43 @@ namespace Sango2.Game
                         return;
                 }
                 base.Handle(msg, ms);
+            }
+
+            /// <summary>
+            /// Port only (iOS): 匯入存檔 opens the Files picker; the chosen save files go into free slots (see
+            /// SaveBackup.PollImport). The label shows the result for a moment.
+            /// </summary>
+            sealed class ImportButton : MenuItem
+            {
+                int _note; bool _ok;
+                public ImportButton(int x, int y, int w, int h) : base(x, y, w, h) { }
+
+                public override void Handle(int msg, MenuSystem ms)
+                {
+                    var l = (SlotMenu)Parent;
+                    switch (msg)
+                    {
+                        case Msg.Tick:
+                        {
+                            int n = Sango2.Platform.SaveBackup.PollImport(Dir);
+                            if (n >= 0) { l.RefreshSlots(); _ok = n > 0; _note = 150; }
+                            else if (_note > 0) _note--;
+                            return;
+                        }
+                        case Msg.Draw:
+                        {
+                            var r = ScreenRect;
+                            var label = _note > 0 ? (_ok ? PortText.ImportOk : PortText.ImportFail) : PortText.Import;
+                            OrigButton.Draw(l._g, r.X, r.Y, r.W, r.H, label, Contains(ms.Event.X, ms.Event.Y), 4);
+                            return;
+                        }
+                        case Msg.Activate:
+                            l._sound("ACCEPT");
+                            Sango2.Platform.SaveBackup.PickImport();
+                            return;
+                    }
+                    base.Handle(msg, ms);
+                }
             }
 
             /// <summary>The shared list item 0x4252B8: hover selects, a left click activates the menu.</summary>

@@ -136,3 +136,45 @@ extern "C" void Sango2_BackupRestore(const char* destDir)
         [dir stopAccessingSecurityScopedResource];
     });
 }
+
+// ---- import: the player picks save files (.SAV) in the Files app --------------------------------------------------
+// The picker hands back copies inside the app's temp folder; C# validates them and places them in free slots.
+static volatile int sImport = 0;      // 0 idle, 1 picker open, 2 files chosen, 3 cancelled
+static NSString* sImportPaths = @"";
+
+@interface Sango2ImportDelegate : NSObject <UIDocumentPickerDelegate>
+@end
+@implementation Sango2ImportDelegate
+- (void)documentPicker:(UIDocumentPickerViewController*)controller didPickDocumentsAtURLs:(NSArray<NSURL*>*)urls
+{
+    NSMutableArray<NSString*>* p = [NSMutableArray new];
+    for (NSURL* u in urls) [p addObject:u.path];
+    sImportPaths = [p componentsJoinedByString:@"\n"];
+    sImport = p.count ? 2 : 3;
+}
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController*)controller { sImport = 3; }
+@end
+static Sango2ImportDelegate* sImportDelegate;
+
+extern "C" void Sango2_ImportPick(void)
+{
+    dispatch_async(dispatch_get_main_queue(), ^{
+        sImport = 1;
+        sImportDelegate = [Sango2ImportDelegate new];
+        UIDocumentPickerViewController* p = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeData] asCopy:YES];
+        p.delegate = sImportDelegate; p.allowsMultipleSelection = YES;
+        UIViewController* top = TopController();
+        if (!top) { sImport = 3; return; }
+        [top presentViewController:p animated:YES completion:nil];
+    });
+}
+
+// 0 idle, 1 picker open, 3 cancelled; 2 = files chosen, their paths (one per line) are written to buf. 2 and 3 are reported once.
+extern "C" int Sango2_ImportResult(char* buf, int cap)
+{
+    int r = sImport;
+    if (r < 2) return r;
+    if (r == 2 && buf && cap > 0) { strncpy(buf, sImportPaths.UTF8String, cap - 1); buf[cap - 1] = 0; }
+    sImport = 0;
+    return r;
+}

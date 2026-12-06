@@ -20,12 +20,23 @@ namespace Sango2.Platform
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern int Sango2_BackupPickResult();
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern void Sango2_BackupWrite(string name, byte[] data, int len);
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern void Sango2_BackupRestore(string destDir);
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern void Sango2_ImportPick();
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern int Sango2_ImportResult(System.Text.StringBuilder buf, int cap);
         public static bool Available => true;
         static int NativeStatus() => Sango2_BackupStatus();
         public static void Pick() => Sango2_BackupPick();
         static int PickResult() => Sango2_BackupPickResult();
         static void Write(string name, byte[] data) => Sango2_BackupWrite(name, data, data.Length);
         static void Restore(string dir) => Sango2_BackupRestore(dir);
+        public static void PickImport() => Sango2_ImportPick();
+        static int ImportResult(out string[] files)
+        {
+            var sb = new System.Text.StringBuilder(8192);
+            int r = Sango2_ImportResult(sb, sb.Capacity);
+            files = r == 2 ? sb.ToString().Split(new[] { '
+' }, System.StringSplitOptions.RemoveEmptyEntries) : new string[0];
+            return r;
+        }
 #else
         public static bool Available => false;
         static int NativeStatus() => 0;
@@ -33,6 +44,8 @@ namespace Sango2.Platform
         static int PickResult() => 0;
         static void Write(string name, byte[] data) { }
         static void Restore(string dir) { }
+        public static void PickImport() { }
+        static int ImportResult(out string[] files) { files = new string[0]; return 0; }
 #endif
 
         public static void Refresh() => Status = Available ? NativeStatus() : 0;
@@ -53,6 +66,42 @@ namespace Sango2.Platform
             Refresh();
             if (r == 2 && Status == 1) { MirrorAll(dir); return true; }
             return false;
+        }
+
+        /// <summary>
+        /// Polls the import picker. -1 nothing new; otherwise the number of saves placed in slots (0 = cancelled or none valid).
+        /// Each valid file keeps its slot number if that slot is empty, else takes the first empty slot, else replaces its own slot.
+        /// </summary>
+        public static int PollImport(string dir)
+        {
+            if (!Available) return -1;
+            int r = ImportResult(out var files);
+            if (r < 2) return -1;
+            int n = 0;
+            foreach (var f in files)
+            {
+                try
+                {
+                    var data = File.ReadAllBytes(f);
+                    if (!Sango2.Game.Model.SaveGame.IsSave(data)) continue;
+                    int slot = Sango2.Game.Model.SaveGame.SlotOfName(Path.GetFileName(f));
+                    if (slot < 0 || File.Exists(Sango2.Game.Model.SaveGame.PathOf(dir, slot)))
+                    {
+                        int free = -1;
+                        for (int i = 0; i < Sango2.Game.Model.SaveGame.Slots && free < 0; i++)
+                            if (!File.Exists(Sango2.Game.Model.SaveGame.PathOf(dir, i))) free = i;
+                        if (free >= 0) slot = free; else if (slot < 0) continue;
+                    }
+                    var to = Sango2.Game.Model.SaveGame.PathOf(dir, slot);
+                    Directory.CreateDirectory(Path.GetDirectoryName(to));
+                    File.WriteAllBytes(to, data);
+                    Mirror(to);
+                    n++;
+                }
+                catch (IOException) { }
+                try { File.Delete(f); } catch (IOException) { }
+            }
+            return n;
         }
 
         /// <summary>Copies one save file into the backup folder (background).</summary>

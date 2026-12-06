@@ -90,7 +90,7 @@ namespace Sango2.Game
                 Add(new MainButton(0x15C, 0xB6, 0x7D, 0x1C, 2));
                 Add(new MainButton(0xB2, 0xD3, 0x80, 0x1D, 3));
                 Add(new MainButton(0x159, 0xD2, 0x80, 0x1E, 4));
-                if (Platform.SaveBackup.Available) Add(new BackupButton(0xF5, 0xFC, 0x96, 0x1C));
+                if (Platform.SaveBackup.Available) Add(new BackupButton(0xC8, 0xFA, 0xF0, 0x20));
                 InitialSelected = 0;
             }
 
@@ -113,7 +113,7 @@ namespace Sango2.Game
         }
 
         /// <summary>
-        /// 备份文件夹 (port only, iOS): picks the Files folder that every save is also copied into, so the saves survive
+        /// Backup folder (port only, iOS): picks the Files folder that every save is also copied into, so the saves survive
         /// deleting the app. The label shows whether it is on; tapping it again picks another folder.
         /// </summary>
         sealed class BackupButton : MenuItem
@@ -133,12 +133,10 @@ namespace Sango2.Game
                         if (menu.HideItems) return;
                         var r = ScreenRect;
                         bool hi = Contains(ms.Event.X, ms.Event.Y);
-                        t.G.Dim(r.X, r.Y, r.W, r.H);
                         int s = Platform.SaveBackup.Status;
-                        string label = s == 1 ? "备份：已开启" : s == 2 ? "备份：文件夹不可用" : "设置备份文件夹";
-                        var c = s == 2 ? new UnityEngine.Color32(255, 170, 120, 255) : hi ? new UnityEngine.Color32(150, 255, 255, 255) : new UnityEngine.Color32(255, 255, 255, 255);
-                        if (!t.Root.Display.QueueText(label, t.G.OriginX + r.X + 12, r.Y + 3, 18, c))
-                            t.G.Text(r.X + 12, r.Y + 8, "Backup", Gfx.White, Gfx.Grey);
+                        var label = s == 1 ? PortText.BackupOn : s == 2 ? PortText.BackupBad : PortText.BackupPick;
+                        int w = t.G.Measure(label) + 28;   // as wide as its text, centred in the item
+                        OrigButton.Draw(t.G, r.X + (r.W - w) / 2, r.Y, w, r.H, label, hi);
                         return;
                     }
                     case Msg.Activate:
