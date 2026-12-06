@@ -62,6 +62,9 @@ namespace Sango2.Game
         static readonly byte[] FMoney = Hex("AA F7 BF FA 20 25 64");                                // 金錢 %d
         static readonly byte[][] WiseLvl = { Array.Empty<byte>(), Hex("AA EC"), Hex("A4 A4"), Hex("B0 AA") };   // 0x486988.. 初 中 高
 
+        static readonly byte[] LblType = { 0xA7, 0x4C, 0xBA, 0xD8, 0x20, 0x20, 0x20 };   // 兵種 (Big5, generated)
+        static readonly byte[] LblSkill = { 0xA5, 0xB2, 0xB1, 0xFE, 0xA7, 0xDE };                  // 必殺技 (Big5, generated)
+
         static readonly byte[] FSkill = { 0x25, 0x2D, 0x31, 0x30, 0x73, 0x25, 0x64 };   // "%-10s%d"
 
         // ---- general list (0x425D1D) --------------------------------------------------------------------------
@@ -85,6 +88,7 @@ namespace Sango2.Game
                 _g = g; _sound = sound; _build = build; _shape = shape;
                 Add(new ListRowsItem(g, 0x11, 0x38, 0x50, 0x118, false));
                 Add(new ListScrollBarItem(g, 0x76, 0x2A, 0x12, 0x11F) { Flags = 1 });
+                Add(new PreviewTap(0x92, 4, 300, 244));
             }
 
             public override void Handle(int msg, MenuSystem ms)
@@ -102,14 +106,10 @@ namespace Sango2.Game
                     case Msg.Draw:
                         _g.Panel(CurX + 4, CurY + 4, 0x84, 0x145);
                         _g.Draw(_shape, CurX, CurY);
+                        if (HasSelection && Sel < Gens.Count && (Flags & 8) == 0) DrawPreview(Gens[Sel], CurX + 0x92, CurY + 4);
                         return;
                     case Msg.Activate:
-                        if (!HasSelection) return;
-                        _sound("ACCEPT");
-                        Current = Gens[Sel];
-                        ms.Broadcast(this, Msg.SlideAway);
-                        OpenInfo(_g, ms, this);
-                        return;
+                        return;   // port: choosing a name only shows the preview; tapping the preview opens the full screen
                     case Msg.Tick: Animate(ms); return;
                     case Msg.CloseRequest:
                         if ((Flags & 8) != 0) return;
@@ -124,6 +124,58 @@ namespace Sango2.Game
                     case Msg.Resumed: ms.Broadcast(this, Msg.SlideBack); return;
                 }
                 base.Handle(msg, ms);
+            }
+
+            public void OpenFull(MenuSystem ms)
+            {
+                if (!HasSelection || Sel >= Gens.Count) return;
+                _sound("ACCEPT");
+                Current = Gens[Sel];
+                ms.Broadcast(this, Msg.SlideAway);
+                OpenInfo(_g, ms, this);
+            }
+
+            /// <summary>Port addition: the hovered/selected general beside the list, instead of a separate screen.</summary>
+            void DrawPreview(General g, int X, int Y)
+            {
+                _g.Panel(X, Y, 300, 244);
+                if (g.Face != null) _g.Draw(g.Face, X + 8, Y + 8);
+                void T(int x, int y, byte[] t, ushort c = CW, ushort sh = CWS) => _g.Text(X + x, Y + y, t, c, sh);
+                T(0x70, 6, ListRowsItem.SpaceName(Trim(g.Name)), Gfx.Highlight, Gfx.HighlightShadow);
+                T(0x70, 0x20, Big5Printf.Format(FLevel, (int)g.Level));
+                T(0x70, 0x38, Big5Printf.Format(FStr, (int)g.Str));
+                T(0x70, 0x50, Big5Printf.Format(FInt, (int)g.Int));
+                T(0x70, 0x68, Big5Printf.Format(FSpirit, (int)g.Spirit));
+                T(0xE0, 0x20, Big5Printf.Format(FHp, (int)g.HP, (int)g.MaxHP));
+                T(0xE0, 0x38, Big5Printf.Format(FMp, (int)g.MP, (int)g.MaxMP));
+                T(0xE0, 0x50, Big5Printf.Format(FSol, g.Infantry + g.Cavalry, g.InfantryMax + g.CavalryMax));
+                T(0xE0, 0x68, Big5Printf.Format(FTire, (int)g.Tire));
+                var ty = new List<byte>(LblType); ty.AddRange(GenText.Force(g.UseForce));
+                T(8, 0x88, ty.ToArray());
+                T(8, 0xA2, LblSkill, 0xFFE0, CWS);
+                int n = 0;
+                for (int i = 0; i < g.Skills.Length; i++)
+                {
+                    if (g.Skills[i] == 0) continue;
+                    var nm = Session.Db?.Magic[(sbyte)g.Skills[i] & 0x7F]?.Name; if (nm == null) continue;
+                    T(8 + (n & 1) * 0x90, 0xBC + (n >> 1) * 0x1A, nm);
+                    n++;
+                }
+            }
+
+            /// <summary>The preview area: tapping it opens the full info screen.</summary>
+            sealed class PreviewTap : MenuItem
+            {
+                public PreviewTap(int x, int y, int w, int h) : base(x, y, w, h) { }
+                public override void Handle(int msg, MenuSystem ms)
+                {
+                    if (msg == Msg.Mouse && ms.Event.LeftClick && Contains(ms.Event.X, ms.Event.Y))
+                    {
+                        ((GeneralList)Parent).OpenFull(ms);
+                        return;
+                    }
+                    base.Handle(msg, ms);
+                }
             }
 
             /// <summary>The prev/next step of E.3c.</summary>
