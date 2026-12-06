@@ -33,8 +33,7 @@ namespace Sango2.Platform
         {
             var sb = new System.Text.StringBuilder(8192);
             int r = Sango2_ImportResult(sb, sb.Capacity);
-            files = r == 2 ? sb.ToString().Split(new[] { '
-' }, System.StringSplitOptions.RemoveEmptyEntries) : new string[0];
+            files = r == 2 ? sb.ToString().Split(new[] { (char)10 }, System.StringSplitOptions.RemoveEmptyEntries) : new string[0];
             return r;
         }
 #else
