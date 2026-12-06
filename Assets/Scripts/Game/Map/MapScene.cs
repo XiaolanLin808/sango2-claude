@@ -110,6 +110,7 @@ namespace Sango2.Game.Map
                 MapWorld.GeneralsTick();
                 Input();
                 if (Menus.Any) { Encounters.Count = 0; ExitChecks(); return; }
+                if (!MapWorld.MessagesBusy()) AutoSave.Tick();
                 Messages.Drain();
                 Menus.Tick();
                 Encounters.Resolve();

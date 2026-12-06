@@ -57,7 +57,7 @@ namespace Sango2.Game
         /// <summary>0x42E233 TimesN.INI, then DAT_004A64F4 = KingByName("盜賊").</summary>
         public static void LoadScenario(GameData d, int times)
         {
-            EnsureDb(d);
+            EnsureDb(d); AutoSave.Reset();
             Times = times;
             State = new GameState();
             var ini = SangoIni.Parse(d.Pak.Read($"TIMES{times}.INI"));

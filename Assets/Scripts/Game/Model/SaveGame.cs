@@ -63,7 +63,7 @@ namespace Sango2.Game.Model
         // ---- write ---------------------------------------------------------------------------------------------
 
         /// <summary>0x43207C.</summary>
-        public static void Save(string dir, int slot, GameState st, int times)
+        public static void Save(string dir, int slot, GameState st, int times, byte[] descPrefix = null)
         {
             Directory.CreateDirectory(System.IO.Path.Combine(dir, "SAVES"));
             var ms = new MemoryStream();
@@ -72,10 +72,12 @@ namespace Sango2.Game.Model
             BitConverter.GetBytes(Magic).CopyTo(h, 0);
             BitConverter.GetBytes(Version).CopyTo(h, 4);
             var d = Description(st);
+            if (descPrefix != null) { var p = new byte[descPrefix.Length + d.Length]; descPrefix.CopyTo(p, 0); d.CopyTo(p, descPrefix.Length); d = p; }
             Array.Copy(d, 0, h, 0xC, Math.Min(d.Length, 0x3F));
             w.Write(h);
             WriteBody(w, st, times);
             File.WriteAllBytes(PathOf(dir, slot), ms.ToArray());
+            Sango2.Platform.SaveBackup.Mirror(PathOf(dir, slot));   // port: copy into the player's backup folder, if set
         }
 
         sealed class Ix

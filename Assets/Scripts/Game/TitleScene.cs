@@ -90,6 +90,7 @@ namespace Sango2.Game
                 Add(new MainButton(0x15C, 0xB6, 0x7D, 0x1C, 2));
                 Add(new MainButton(0xB2, 0xD3, 0x80, 0x1D, 3));
                 Add(new MainButton(0x159, 0xD2, 0x80, 0x1E, 4));
+                if (Platform.SaveBackup.Available) Add(new BackupButton(0xF5, 0xFC, 0x96, 0x1C));
                 InitialSelected = 0;
             }
 
@@ -109,6 +110,44 @@ namespace Sango2.Game
             }
 
             internal TitleScene Title => _t;
+        }
+
+        /// <summary>
+        /// 备份文件夹 (port only, iOS): picks the Files folder that every save is also copied into, so the saves survive
+        /// deleting the app. The label shows whether it is on; tapping it again picks another folder.
+        /// </summary>
+        sealed class BackupButton : MenuItem
+        {
+            public BackupButton(int x, int y, int w, int h) : base(x, y, w, h) { }
+
+            public override void Handle(int msg, MenuSystem ms)
+            {
+                var menu = (MainMenu)Parent;
+                var t = menu.Title;
+                switch (msg)
+                {
+                    case Msg.Create: Platform.SaveBackup.Refresh(); return;
+                    case Msg.Tick: Platform.SaveBackup.PollPicked(SaveMenus.Dir); return;
+                    case Msg.Draw:
+                    {
+                        if (menu.HideItems) return;
+                        var r = ScreenRect;
+                        bool hi = Contains(ms.Event.X, ms.Event.Y);
+                        t.G.Dim(r.X, r.Y, r.W, r.H);
+                        int s = Platform.SaveBackup.Status;
+                        string label = s == 1 ? "备份：已开启" : s == 2 ? "备份：文件夹不可用" : "设置备份文件夹";
+                        var c = s == 2 ? new UnityEngine.Color32(255, 170, 120, 255) : hi ? new UnityEngine.Color32(150, 255, 255, 255) : new UnityEngine.Color32(255, 255, 255, 255);
+                        if (!t.Root.Display.QueueText(label, t.G.OriginX + r.X + 12, r.Y + 3, 18, c))
+                            t.G.Text(r.X + 12, r.Y + 8, "Backup", Gfx.White, Gfx.Grey);
+                        return;
+                    }
+                    case Msg.Activate:
+                        t.Root.Sound.Play("ACCEPT");
+                        Platform.SaveBackup.Pick();
+                        return;
+                }
+                base.Handle(msg, ms);
+            }
         }
 
         /// <summary>Main menu buttons (0x41E2E9 / 0x41E42E / 0x41E4F3 / 0x41EE5E): MENU\MAIN0nA, B when highlighted.</summary>

@@ -76,6 +76,7 @@ namespace Sango2.Game
             // reopen the palace menus whenever nothing is open
             Messages.Drain();
             if (!Menus.Any) OpenPalaceMenus();
+            else if (!Messages.Busy()) AutoSave.Tick();
         }
 
         protected override void Render()

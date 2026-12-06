@@ -71,6 +71,7 @@ namespace Sango2.Boot
             if (Data == null) { Switch(new MissingDataScene()); return; }
             Sound.Attach(Data);
             Game.Settings.Load();   // also applies the display options (portrait pack, upscaler)
+            Platform.SaveBackup.RestoreMissing(Application.persistentDataPath);   // saves of the backup folder that this install lacks
             Switch(SceneFactory.First());
         }
 
