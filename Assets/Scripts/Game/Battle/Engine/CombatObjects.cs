@@ -315,12 +315,10 @@ namespace Sango2.Game.Battle.Engine
         /// <summary>0x43D8D2: a retreating general pushes through toward its own rear.</summary>
         static void PushThrough(Unit u)
         {
+            if (!Battlefield.IsRetreating(u)) return;   // 0x43D8D2 starts with UnitFlags(u) & 0x4000; a fighting general stays put
             int dir = u.Obj.R94 < 0 ? -1 : 1;
             if (!((dir == 1 && u.Side == Battlefield.Side0) || (dir == -1 && u.Side == Battlefield.Side1))) return;
-            // The original divides the glide by the decision timer, which is often 1-5 ticks (or 0) when the strike
-            // lands, so the general jumped a cell in an instant. Port: glide for at least a normal step (0x28 ticks).
-            // Only the picture moves slowly: the cell, hit rolls and timers are unchanged.
-            int div = Math.Max(u.ActionT, 0x28);
+            int div = u.ActionT != 0 ? u.ActionT : 1;   // [I] the original divides by the timer (open question 3)
             Battlefield.AimObjAtCell(u, u.X + dir, u.Y, div, true);
             Grid.SetCell(u.X, u.Y, null);
             u.X += dir;

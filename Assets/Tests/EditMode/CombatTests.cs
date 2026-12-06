@@ -195,6 +195,23 @@ Spell1  = #4, F1, SCROVER
         }
 
         [Test]
+        public void StrikeBehind_OnlyARetreatingGeneralStepsBack()
+        {
+            var g = General(Battlefield.Side0, 30, 6, new General { Str = 100 });
+            Battlefield.Side1.Gen = new General();
+            void Strike() { if (Grid.CellUnit(31, 6) == null) Soldier(Battlefield.Side1, 31, 6); g.Obj.Handler(g.Obj, 0x10000, 0); }
+            for (int i = 0; i < 40; i++)
+            {
+                Strike();   // strikes the cell behind him (dir +1 for side 0)
+                Assert.AreEqual(30, g.X, "a fighting general stays in his cell");
+            }
+            g.Flags |= UF.Retreat;
+            bool stepped = false;
+            for (int i = 0; i < 40 && !stepped; i++) { Strike(); stepped = g.X == 31; }
+            Assert.IsTrue(stepped, "a retreating general pushes through");
+        }
+
+        [Test]
         public void GeneralHit_DamageDeathRoutsAndFlagsResult()
         {
             var g = General(Battlefield.Side0, 30, 6, new General { Str = 50, HP = 4, MaxHP = 50 });
