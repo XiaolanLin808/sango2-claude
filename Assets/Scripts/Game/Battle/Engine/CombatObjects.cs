@@ -317,7 +317,10 @@ namespace Sango2.Game.Battle.Engine
         {
             int dir = u.Obj.R94 < 0 ? -1 : 1;
             if (!((dir == 1 && u.Side == Battlefield.Side0) || (dir == -1 && u.Side == Battlefield.Side1))) return;
-            int div = u.ActionT != 0 ? u.ActionT : 1;   // [I] the original divides by the timer (open question 3)
+            // The original divides the glide by the decision timer, which is often 1-5 ticks (or 0) when the strike
+            // lands, so the general jumped a cell in an instant. Port: glide for at least a normal step (0x28 ticks).
+            // Only the picture moves slowly: the cell, hit rolls and timers are unchanged.
+            int div = Math.Max(u.ActionT, 0x28);
             Battlefield.AimObjAtCell(u, u.X + dir, u.Y, div, true);
             Grid.SetCell(u.X, u.Y, null);
             u.X += dir;
