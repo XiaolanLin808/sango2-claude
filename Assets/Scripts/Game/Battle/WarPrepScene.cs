@@ -270,6 +270,7 @@ namespace Sango2.Game.Battle
             if (margin) { x = leftSide ? -146 : 648; y = 36; }
             var type = new System.Collections.Generic.List<byte>(LblType);
             type.AddRange(GenText.Force(gen.UseForce));
+            type.AddRange(System.Text.Encoding.ASCII.GetBytes("  " + (gen.Infantry + gen.Cavalry)));   // troop amount
             Txt(x, y, type.ToArray());
             Txt(x, y + 0x12, LblSkill, 0xFFE0, Gfx.Grey);
             var names = new System.Collections.Generic.List<byte[]>();
