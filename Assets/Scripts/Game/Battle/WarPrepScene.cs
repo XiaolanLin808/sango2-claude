@@ -208,6 +208,9 @@ namespace Sango2.Game.Battle
             }
         }
 
+        static readonly byte[] LblType = { 0xA7, 0x4C, 0xBA, 0xD8, 0x20 };      // 兵種 (Big5, generated)
+        static readonly byte[] LblSkill = { 0xA5, 0xB2, 0xB1, 0xFE, 0xA7, 0xDE };         // 必殺技 (Big5, generated)
+
         /// <summary>Info panels 0x449FCD (enemy, also the 後選出陣 counter-pick) / 0x44A0B4 (player), drawn by 0x449900.</summary>
         sealed class Info : MenuItem
         {
@@ -255,6 +258,25 @@ namespace Sango2.Game.Battle
                     _s.Txt(x + 0x66 - bonus.Length * 8, y + 0xEC, bonus);
                     _s.Txt(x + 0x26, y + 0x10C, form); _s.Txt(x + 0x46, y + 0x12F, row);
                 }
+                _s.DrawKit(gen, x, y + 0x14C);
+            }
+        }
+
+        /// <summary>Port addition: the selected general's troop type and learned special moves under the info panel.</summary>
+        void DrawKit(General gen, int x, int y)
+        {
+            var type = new System.Collections.Generic.List<byte>(LblType);
+            type.AddRange(GenText.Force(gen.UseForce));
+            Txt(x, y, type.ToArray());
+            Txt(x, y + 0x12, LblSkill, 0xFFE0, Gfx.Grey);
+            int n = 0;
+            for (int i = 0; i < gen.Skills.Length; i++)
+            {
+                int id = (sbyte)gen.Skills[i] & 0x7F;
+                if (gen.Skills[i] == 0) continue;
+                var nm = Session.Db?.Magic[id]?.Name; if (nm == null) continue;
+                Txt(x + (n & 1) * 0x3C, y + 0x24 + (n >> 1) * 0x12, nm);
+                n++;
             }
         }
 
