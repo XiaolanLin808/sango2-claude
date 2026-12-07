@@ -182,7 +182,7 @@ namespace Sango2.Game.Map
                     if (_cityStrat == null || _troopStrat == null) { Panels(ms, Msg.SlideAway); ResolveStrategist(ms); }
                     else DoDispatch(ms);
                 }
-                else { ms.Open(_pickers[0]); Panels(ms, Msg.SlideAway); }
+                else { Panels(ms, Msg.SlideAway); Ask(ms, 0); }
             }
             else
             {
@@ -193,7 +193,7 @@ namespace Sango2.Game.Map
                     if (_cityStrat == null || _troopStrat == null) { Panels(ms, Msg.SlideAway); ResolveStrategist(ms); }
                     else DoDispatch(ms);
                 }
-                else { ms.Open(_pickers[1]); Panels(ms, Msg.SlideAway); }
+                else { Panels(ms, Msg.SlideAway); Ask(ms, 1); }
             }
         }
 
@@ -205,10 +205,60 @@ namespace Sango2.Game.Map
             if (GoesFlag(c.Strategist))
             {
                 if (n - sel == 1) { var g = Last(false); _cityGov = g; _cityStrat = g; DoDispatch(ms); }
-                else { _troopStrat = c.Strategist; ms.Open(_pickers[2]); }
+                else { _troopStrat = c.Strategist; Ask(ms, 2); }
             }
             else if (sel == 1) { var g = Last(true); _leader = g; _troopStrat = g; DoDispatch(ms); }
-            else { _cityStrat = c.Strategist; ms.Open(_pickers[3]); }
+            else { _cityStrat = c.Strategist; Ask(ms, 3); }
+        }
+
+        // ---- port addition: auto-assign the officers a dispatch asks for ------------------------------------------------
+
+        /// <summary>When on, the governor / leader / strategist prompts are answered with the best candidate (kept for the session).</summary>
+        public static bool AutoAssign;
+
+        static readonly byte[] AutoOn = { 0xA6, 0xDB, 0xB0, 0xCA, 0xA5, 0xF4, 0xA9, 0x52, 0x20, 0xB6, 0x7D };    // 自動任命 開 (Big5, generated)
+        static readonly byte[] AutoOff = { 0xA6, 0xDB, 0xB0, 0xCA, 0xA5, 0xF4, 0xA9, 0x52, 0x20, 0xC3, 0xF6 };   // 自動任命 關
+
+        /// <summary>Opens the picker, or answers it: strategists and the staying governor by intelligence, the leader by strength.</summary>
+        void Ask(MenuSystem ms, int which)
+        {
+            if (AutoAssign)
+            {
+                bool ticked = which % 2 == 1;
+                General best = null;
+                for (int i = 0; i < _pick.Gens.Count; i++)
+                {
+                    if (_pick.Flag[i] != ticked) continue;
+                    var g = _pick.Gens[i];
+                    if (best == null) { best = g; continue; }
+                    int a = which == 1 ? g.Str : g.Int, bb = which == 1 ? best.Str : best.Int;
+                    if (a > bb || (a == bb && g.Level > best.Level)) best = g;
+                }
+                if (best != null) { Picked(ms, which, best); return; }
+            }
+            ms.Open(_pickers[which]);
+        }
+
+        sealed class AutoToggle : MenuItem
+        {
+            readonly Dispatch _d;
+            public AutoToggle(Dispatch d, int x, int y, int w, int h) : base(x, y, w, h) { _d = d; }
+            public override void Handle(int msg, MenuSystem ms)
+            {
+                switch (msg)
+                {
+                    case Msg.Draw:
+                    {
+                        var r = ScreenRect;
+                        OrigButton.Draw(_d._g, r.X, r.Y, W, H, AutoAssign ? AutoOn : AutoOff, Contains(ms.Event.X, ms.Event.Y), 4);
+                        return;
+                    }
+                    case Msg.Mouse:
+                        if (ms.Event.LeftClick && Contains(ms.Event.X, ms.Event.Y)) { AutoAssign = !AutoAssign; _d._sound("ACCEPT"); }
+                        return;
+                }
+                base.Handle(msg, ms);
+            }
         }
 
         void Picked(MenuSystem ms, int which, General g)
@@ -302,6 +352,7 @@ namespace Sango2.Game.Map
                 var go = Add(new ImageButton(d._g, 0xB9, 0x24, 0x44, 0x1E, "MENU\\Button03A", "MENU\\Button03B", "MENU\\Button03C"));
                 go.Enabled = () => d.Ticked() > 0;
                 go.OnActivate = d.Go;
+                Add(new AutoToggle(d, 8, 0x24, 0xA8, 0x1E));
                 var cancel = Add(new ImageButton(d._g, 0xFD, 0x24, 0x43, 0x1E, "MENU\\Button04A", "MENU\\Button04B"));
                 cancel.OnActivate = ms =>
                 {
