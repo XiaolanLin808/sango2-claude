@@ -88,7 +88,7 @@ namespace Sango2.Game
                 _g = g; _sound = sound; _build = build; _shape = shape;
                 Add(new ListRowsItem(g, 0x11, 0x38, 0x50, 0x118, false));
                 Add(new ListScrollBarItem(g, 0x76, 0x2A, 0x12, 0x11F) { Flags = 1 });
-                Add(new PreviewTap(0x92, 4, 300, 320));
+                Add(new PreviewTap(0x92, 4, PreviewW, PreviewH));
             }
 
             public override void Handle(int msg, MenuSystem ms)
@@ -138,31 +138,88 @@ namespace Sango2.Game
             /// <summary>Port addition: the hovered/selected general beside the list, instead of a separate screen.</summary>
             void DrawPreview(General g, int X, int Y)
             {
-                _g.Panel(X, Y, 300, 320);
+                const ushort Yel = 0xFFE0;
+                _g.Panel(X, Y, PreviewW, PreviewH);
                 if (g.Face != null) _g.Draw(g.Face, X + 8, Y + 8);
                 void T(int x, int y, byte[] t, ushort c = CW, ushort sh = CWS) => _g.Text(X + x, Y + y, t, c, sh);
-                T(0x70, 6, ListRowsItem.SpaceName(Trim(g.Name)), Gfx.Highlight, Gfx.HighlightShadow);
-                T(0x70, 0x20, Big5Printf.Format(FLevel, (int)g.Level));
-                T(0x70, 0x38, Big5Printf.Format(FStr, (int)g.Str));
-                T(0x70, 0x50, Big5Printf.Format(FInt, (int)g.Int));
-                T(0x70, 0x68, Big5Printf.Format(FSpirit, (int)g.Spirit));
-                T(0xE0, 0x20, Big5Printf.Format(FHp, (int)g.HP, (int)g.MaxHP));
-                T(0xE0, 0x38, Big5Printf.Format(FMp, (int)g.MP, (int)g.MaxMP));
-                T(0xE0, 0x50, Big5Printf.Format(FSol, g.Infantry + g.Cavalry, g.InfantryMax + g.CavalryMax));
-                T(0xE0, 0x68, Big5Printf.Format(FTire, (int)g.Tire));
-                var ty = new List<byte>(LblType); ty.AddRange(GenText.Force(g.UseForce));
-                T(0x70, 0x80, Big5Printf.Format(FExp, g.Exp, Rules.ExpForLevel(g.Level + 1)));
-                T(8, 0x9C, ty.ToArray());
-                T(8, 0xB6, LblSkill, 0xFFE0, CWS);
-                int n = 0;
-                for (int i = 0; i < g.Skills.Length; i++)
+                void Bar(int x, int y, int w, int v, int max, ushort col)
                 {
-                    if (g.Skills[i] == 0) continue;
-                    var nm = Session.Db?.Magic[(sbyte)g.Skills[i] & 0x7F]?.Name; if (nm == null) continue;
-                    T(8 + (n & 1) * 0x90, 0xD0 + (n >> 1) * 0x1A, nm);
-                    n++;
+                    _g.Fill(X + x, Y + y, w, 3, 0x2104);
+                    if (max > 0) _g.Fill(X + x, Y + y, Math.Max(0, Math.Min(w, w * v / max)), 3, col);
                 }
+                void Rule(int y) => _g.Fill(X + 6, Y + y, PreviewW - 12, 1, 0x8410);
+                // header: name, record, three columns of stats with gauges
+                T(0x70, 6, ListRowsItem.SpaceName(Trim(g.Name)), Gfx.Highlight, Gfx.HighlightShadow);
+                T(0xE8, 6, Big5Printf.Format(FRecord, (int)g.Wins, (int)g.Losses));
+                T(0x70, 0x20, Big5Printf.Format(FRuler, Trim(g.King?.Ruler?.Name)));
+                T(0x70, 0x38, Big5Printf.Format(FLevel, (int)g.Level));
+                T(0x70, 0x50, Rules.IsRuler(g) ? FLoyalNone : Big5Printf.Format(FLoyal, (int)g.Loyalty));
+                T(0x70, 0x68, Big5Printf.Format(FTire, (int)g.Tire));
+                T(0xE8, 0x20, Big5Printf.Format(FStr, (int)g.Str));
+                T(0xE8, 0x38, Big5Printf.Format(FInt, (int)g.Int));
+                T(0xE8, 0x50, Big5Printf.Format(FSpirit, (int)g.Spirit));
+                T(0x160, 0x20, Big5Printf.Format(FHp, (int)g.HP, (int)g.MaxHP));      Bar(0x160, 0x32, 112, g.HP, g.MaxHP, 0x07E0);
+                T(0x160, 0x38, Big5Printf.Format(FMp, (int)g.MP, (int)g.MaxMP));      Bar(0x160, 0x4A, 112, g.MP, g.MaxMP, 0x041F);
+                T(0x160, 0x50, Big5Printf.Format(FSol, g.Infantry + g.Cavalry, g.InfantryMax + g.CavalryMax));
+                Bar(0x160, 0x62, 112, g.Infantry + g.Cavalry, g.InfantryMax + g.CavalryMax, 0xFD20);
+                int expNow = Rules.ExpForLevel(g.Level), expNext = Rules.ExpForLevel(g.Level + 1);
+                T(0x70, 0x80, Big5Printf.Format(FExp, g.Exp, expNext));
+                Bar(0x70, 0x94, 0x160, Math.Max(0, g.Exp - expNow), Math.Max(1, expNext - expNow), Yel);
+                Rule(0xA0);
+
+                // left column: troop types, formations, items
+                int ly = 0xA6;
+                T(8, ly, LblType, Yel, CWS);
+                for (int i = 0; i < 13; i++)
+                {
+                    bool on = (g.ForceMask & (1u << i)) != 0, cur = g.UseForce == 1u << i;
+                    T(8 + (i & 3) * 56, ly + 0x16 + (i >> 2) * 0x14, ExeStrings.ForceNames[i],
+                      cur ? Gfx.Highlight : on ? CW : CG, cur ? Gfx.HighlightShadow : on ? CWS : CGS);
+                }
+                ly += 0x16 + 4 * 0x14 + 6;
+                T(8, ly, LblArray, Yel, CWS);
+                for (int i = 0; i < 9; i++)
+                {
+                    bool on = (g.BattleArrays & (1u << i)) != 0, cur = g.BattleArray == (short)(1 << i);
+                    T(8 + (i % 3) * 76, ly + 0x16 + (i / 3) * 0x16, ExeStrings.Formations[i],
+                      cur ? Gfx.Highlight : on ? CW : CG, cur ? Gfx.HighlightShadow : on ? CWS : CGS);
+                }
+                ly += 0x16 + 3 * 0x16 + 6;
+                T(8, ly, LblItem, Yel, CWS);
+                short[] ids = { g.Weapon, g.Horse, g.Thing };
+                for (int i = 0; i < 3; i++)
+                {
+                    var it = ids[i] == 0 ? null : Session.Db?.Item(ids[i]);
+                    if (it != null) T(8, ly + 0x16 + i * 0x16, Trim(it.Name));
+                }
+
+                // right column: special moves and 軍師技 with the level each needs (grey = not learned yet)
+                _g.Fill(X + 238, Y + 0xA6, 1, PreviewH - 0xA6 - 8, 0x8410);
+                int ry = 0xA6;
+                ry = SkillBlock(T, 244, ry, LblSkill, g.SkillTable, g, false);
+                SkillBlock(T, 244, ry + 6, LblWise, g.WiseSkillTable, g, true);
             }
+
+            int SkillBlock(Action<int, int, byte[], ushort, ushort> T, int x, int y, byte[] head, byte[] tab, General g, bool wise)
+            {
+                T(x, y, head, 0xFFE0, CWS);
+                y += 0x16;
+                for (int k = 0; k < 8; k++)
+                {
+                    int id = (sbyte)tab[2 * k + 1], lvl = tab[2 * k];
+                    var name = Trim(wise ? Battle.War.WiseName(id) : (uint)id < 0x80 ? Session.Db?.Magic[id]?.Name : null);
+                    if (name == null || name.Length == 0) continue;
+                    bool learned = (uint)(sbyte)g.Level >= (uint)lvl;
+                    T(x, y, Big5Printf.Format(FSkill, name, lvl), learned ? CW : CG, learned ? CWS : CGS);
+                    y += 0x11;
+                }
+                return y;
+            }
+
+            const int PreviewW = 490, PreviewH = 470;
+            static readonly byte[] LblArray = { 0xB0, 0x7D, 0xA7, 0xCE };                  // 陣形 (Big5, generated)
+            static readonly byte[] LblWise = { 0xAD, 0x78, 0xAE, 0x76, 0xA7, 0xDE };       // 軍師技
+            static readonly byte[] LblItem = { 0xAA, 0xAB, 0xAB, 0x7E };                   // 物品
 
             /// <summary>The preview area: tapping it opens the full info screen.</summary>
             sealed class PreviewTap : MenuItem
