@@ -50,8 +50,13 @@ namespace Sango2.Game.Battle
         protected override void Render()
         {
             G.Fb.Clear(0);
+            _kits.Clear();
             Menus.Draw();
+            // The side scroll bars slide off the panel into the margins and paint over it, so the margin kits go on last.
+            foreach (var k in _kits) DrawKitAt(k.gen, k.left);
         }
+
+        readonly System.Collections.Generic.List<(General gen, bool left)> _kits = new System.Collections.Generic.List<(General, bool)>();
 
         /// <summary>Main panel msg 8 (0x448159): the war-over phases.</summary>
         void PhaseTick()
@@ -267,7 +272,15 @@ namespace Sango2.Game.Battle
         {
             // Wide screens: the blurred margin beside the 640 panel (left for the left-hand army, right for the right-hand).
             bool margin = G.OriginX >= 130;
-            if (margin) { x = leftSide ? -146 : 648; y = 36; }
+            if (margin) { _kits.Add((gen, leftSide)); return; }
+            DrawKitAt(gen, leftSide, x, y);
+        }
+
+        void DrawKitAt(General gen, bool leftSide) => DrawKitAt(gen, leftSide, leftSide ? -146 : 648, 36);
+
+        void DrawKitAt(General gen, bool leftSide, int x, int y)
+        {
+            bool margin = G.OriginX >= 130;
             var type = new System.Collections.Generic.List<byte>(LblType);
             type.AddRange(GenText.Force(gen.UseForce));
             type.AddRange(System.Text.Encoding.ASCII.GetBytes("  " + (gen.Infantry + gen.Cavalry)));   // troop amount
