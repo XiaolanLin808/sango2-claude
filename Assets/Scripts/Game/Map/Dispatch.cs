@@ -213,16 +213,15 @@ namespace Sango2.Game.Map
 
         // ---- port addition: auto-assign the officers a dispatch asks for ------------------------------------------------
 
-        /// <summary>When on, the governor / leader / strategist prompts are answered with the best candidate (kept for the session).</summary>
-        public static bool AutoAssign;
+        /// <summary>True only while the 自動出陣 button runs one dispatch: the officer prompts answer themselves.</summary>
+        bool _auto;
 
-        static readonly byte[] AutoOn = { 0xA6, 0xDB, 0xB0, 0xCA, 0xA5, 0xF4, 0xA9, 0x52, 0x20, 0xB6, 0x7D };    // 自動任命 開 (Big5, generated)
-        static readonly byte[] AutoOff = { 0xA6, 0xDB, 0xB0, 0xCA, 0xA5, 0xF4, 0xA9, 0x52, 0x20, 0xC3, 0xF6 };   // 自動任命 關
+        static readonly byte[] AutoLabel = { 0xA6, 0xDB, 0xB0, 0xCA, 0xA5, 0x58, 0xB0, 0x7D };   // 自動出陣 (Big5, generated)
 
         /// <summary>Opens the picker, or answers it: strategists and the staying governor by intelligence, the leader by strength.</summary>
         void Ask(MenuSystem ms, int which)
         {
-            if (AutoAssign)
+            if (_auto)
             {
                 bool ticked = which % 2 == 1;
                 General best = null;
@@ -239,10 +238,10 @@ namespace Sango2.Game.Map
             ms.Open(_pickers[which]);
         }
 
-        sealed class AutoToggle : MenuItem
+        sealed class AutoButton : MenuItem
         {
             readonly Dispatch _d;
-            public AutoToggle(Dispatch d, int x, int y, int w, int h) : base(x, y, w, h) { _d = d; }
+            public AutoButton(Dispatch d, int x, int y, int w, int h) : base(x, y, w, h) { _d = d; }
             public override void Handle(int msg, MenuSystem ms)
             {
                 switch (msg)
@@ -250,11 +249,15 @@ namespace Sango2.Game.Map
                     case Msg.Draw:
                     {
                         var r = ScreenRect;
-                        OrigButton.Draw(_d._g, r.X, r.Y, W, H, AutoAssign ? AutoOn : AutoOff, Contains(ms.Event.X, ms.Event.Y), 4);
+                        OrigButton.Draw(_d._g, r.X, r.Y, W, H, AutoLabel, Contains(ms.Event.X, ms.Event.Y), 4);
                         return;
                     }
                     case Msg.Mouse:
-                        if (ms.Event.LeftClick && Contains(ms.Event.X, ms.Event.Y)) { AutoAssign = !AutoAssign; _d._sound("ACCEPT"); }
+                        if (ms.Event.LeftClick && Contains(ms.Event.X, ms.Event.Y) && _d.Ticked() > 0)
+                        {
+                            _d._auto = true;
+                            try { _d.Go(ms); } finally { _d._auto = false; }   // one dispatch only
+                        }
                         return;
                 }
                 base.Handle(msg, ms);
@@ -352,7 +355,7 @@ namespace Sango2.Game.Map
                 var go = Add(new ImageButton(d._g, 0xB9, 0x24, 0x44, 0x1E, "MENU\\Button03A", "MENU\\Button03B", "MENU\\Button03C"));
                 go.Enabled = () => d.Ticked() > 0;
                 go.OnActivate = d.Go;
-                Add(new AutoToggle(d, 8, 0x24, 0xA8, 0x1E));
+                Add(new AutoButton(d, 8, 0x24, 0xA8, 0x1E));
                 var cancel = Add(new ImageButton(d._g, 0xFD, 0x24, 0x43, 0x1E, "MENU\\Button04A", "MENU\\Button04B"));
                 cancel.OnActivate = ms =>
                 {
