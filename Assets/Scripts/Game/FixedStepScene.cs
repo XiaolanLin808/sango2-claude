@@ -57,8 +57,9 @@ namespace Sango2.Game
             // never drifts into a periodic double step (visible as a judder in scrolling). 0.4% slower game time.
             if (Settings.SmoothMotion)
             {
-                int n = Mathf.RoundToInt(dt / Step);
-                if (n >= 1 && n <= 4 && Mathf.Abs(dt - n * Step) < 0.15f * Step) _acc = n * Step;
+                float sdt = dt * TimeScale;   // the speed button scales the frame time here too, or this snap would undo it
+                int n = Mathf.RoundToInt(sdt / Step);
+                if (n >= 1 && n <= 4 && Mathf.Abs(sdt - n * Step) < 0.15f * Step) _acc = n * Step;
             }
             int steps = 0;
             while (_acc >= Step && steps < 16)
