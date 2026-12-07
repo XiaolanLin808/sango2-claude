@@ -108,6 +108,8 @@ namespace Sango2.Game.Map
 
         // ---- screens -----------------------------------------------------------------------------------------
 
+        static readonly byte[] ExpFmt = { 0xB8, 0x67, 0xC5, 0xE7, 0x20, 0x25, 0x64 };      // 經驗 %d (Big5, generated)
+        static readonly byte[] NextFmt = { 0xA4, 0xC9, 0xAF, 0xC5, 0x20, 0x25, 0x64 };     // 升級 %d: exp still needed
         static readonly byte[] SpiritFmt = { 0xA4, 0x68, 0xAE, 0xF0, 0x20, 0x20, 0x20, 0x25, 0x64 };   // 士氣   %d (Big5)
 
         /// <summary>Header 0x4878F8.</summary>
@@ -132,7 +134,12 @@ namespace Sango2.Game.Map
                         void T(int x, int y, byte[] f, params object[] a) => g.Text(CurX + x, CurY + y, Big5Printf.Format(f, a), Gfx.White, Gfx.Grey);
                         var R = ExeStrings.Recruit;
                         if (gen != null) T(0x98, 0x12, ExeStrings.CityPanel[1], gen.Name);
-                        if (gen != null) T(0x98, 0x2A, SpiritFmt, (int)gen.Spirit);   // 士氣 right below the name
+                        if (gen != null)
+                        {
+                            T(0x98, 0x2A, SpiritFmt, (int)gen.Spirit);   // 士氣 right below the name
+                            T(0x98, 0x42, ExpFmt, gen.Exp);
+                            T(0x98, 0x5A, NextFmt, System.Math.Max(0, Rules.ExpForLevel(gen.Level + 1) - gen.Exp));
+                        }
                         T(0x10A, 0x12, c.Flags == 2 ? ExeStrings.CityPanel[1] : ExeStrings.CityPanel[0], c.Name);
                         T(0x10A, 0x40, R[0], c.Defense);
                         if (gen != null)

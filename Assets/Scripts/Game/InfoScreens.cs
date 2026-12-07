@@ -88,7 +88,7 @@ namespace Sango2.Game
                 _g = g; _sound = sound; _build = build; _shape = shape;
                 Add(new ListRowsItem(g, 0x11, 0x38, 0x50, 0x118, false));
                 Add(new ListScrollBarItem(g, 0x76, 0x2A, 0x12, 0x11F) { Flags = 1 });
-                Add(new PreviewTap(0x92, 4, 300, 244));
+                Add(new PreviewTap(0x92, 4, 300, 320));
             }
 
             public override void Handle(int msg, MenuSystem ms)
@@ -138,7 +138,7 @@ namespace Sango2.Game
             /// <summary>Port addition: the hovered/selected general beside the list, instead of a separate screen.</summary>
             void DrawPreview(General g, int X, int Y)
             {
-                _g.Panel(X, Y, 300, 244);
+                _g.Panel(X, Y, 300, 320);
                 if (g.Face != null) _g.Draw(g.Face, X + 8, Y + 8);
                 void T(int x, int y, byte[] t, ushort c = CW, ushort sh = CWS) => _g.Text(X + x, Y + y, t, c, sh);
                 T(0x70, 6, ListRowsItem.SpaceName(Trim(g.Name)), Gfx.Highlight, Gfx.HighlightShadow);
@@ -151,14 +151,15 @@ namespace Sango2.Game
                 T(0xE0, 0x50, Big5Printf.Format(FSol, g.Infantry + g.Cavalry, g.InfantryMax + g.CavalryMax));
                 T(0xE0, 0x68, Big5Printf.Format(FTire, (int)g.Tire));
                 var ty = new List<byte>(LblType); ty.AddRange(GenText.Force(g.UseForce));
-                T(8, 0x88, ty.ToArray());
-                T(8, 0xA2, LblSkill, 0xFFE0, CWS);
+                T(0x70, 0x80, Big5Printf.Format(FExp, g.Exp, Rules.ExpForLevel(g.Level + 1)));
+                T(8, 0x9C, ty.ToArray());
+                T(8, 0xB6, LblSkill, 0xFFE0, CWS);
                 int n = 0;
                 for (int i = 0; i < g.Skills.Length; i++)
                 {
                     if (g.Skills[i] == 0) continue;
                     var nm = Session.Db?.Magic[(sbyte)g.Skills[i] & 0x7F]?.Name; if (nm == null) continue;
-                    T(8 + (n & 1) * 0x90, 0xBC + (n >> 1) * 0x1A, nm);
+                    T(8 + (n & 1) * 0x90, 0xD0 + (n >> 1) * 0x1A, nm);
                     n++;
                 }
             }

@@ -33,7 +33,7 @@ namespace Sango2.Game.Map
             switch (col)
             {
                 case 0: sw = (a, b) => Lists.StrCmpI(a.Name, b.Name) > 0; break;
-                case 1: sw = (a, b) => a.Exp < b.Exp; break;
+                case 1: sw = (a, b) => a.Level < b.Level || (a.Level == b.Level && a.Exp < b.Exp); break;   // level, then exp (the original sorted by exp alone)
                 case 2: sw = (a, b) => a.Str < b.Str; break;
                 case 3: sw = (a, b) => a.Int < b.Int; break;
                 case 4: sw = (a, b) => a.HP < b.HP; break;
