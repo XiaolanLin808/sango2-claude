@@ -29,6 +29,8 @@ namespace Sango2.Game
         protected virtual void OnEnter() { }
         /// <summary>When true the scene calls <see cref="DeliverInput"/> and <c>Menus.Tick</c> itself, in its own order.</summary>
         protected virtual bool OwnsTickOrder => false;
+        /// <summary>Port addition: game speed multiplier (the battle's speed button).</summary>
+        protected virtual float TimeScale => 1f;
         protected abstract void LogicTick();
         protected abstract void Render();
 
@@ -49,7 +51,7 @@ namespace Sango2.Game
                 Render();
                 return;
             }
-            _acc += dt;
+            _acc += dt * TimeScale;
             // Smooth motion: when the frame time is close to a whole number of logic steps (a 60 Hz display
             // against the 60.24 Hz step), run exactly that many and drop the remainder, so the accumulator
             // never drifts into a periodic double step (visible as a judder in scrolling). 0.4% slower game time.

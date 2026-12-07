@@ -138,6 +138,7 @@ namespace Sango2.Game.Battle
             var p = Root.Pointer;
             int mx = p.Pos.x - Root.Display.CenterX, my = p.Pos.y;
             bool click = p.Click, right = p.RightDown;
+            if (click && InSpeedButton(mx, my)) { Speed = Speed >= 3 ? 1 : Speed + 1; p.Click = false; return; }
             p.Click = false; p.RightDown = false;
             if (Battlefield.ScriptBusy == 1 || Battlefield.FirstTick == 1 || (BattleState.InputBits & 1) != 0) return;
             bool up = UnityEngine.Input.GetKey(KeyCode.UpArrow), down = UnityEngine.Input.GetKey(KeyCode.DownArrow);
@@ -186,6 +187,19 @@ namespace Sango2.Game.Battle
             else { BattleView.CamX -= step; BattleView.Clamp(); }
         }
 
+        // ---- port addition: speed button (x1 / x2 / x3), kept between battles --------------------------------------
+
+        static int Speed = 1;
+        protected override float TimeScale => Speed;
+        const int SpeedX = 0x120, SpeedY = 4, SpeedW = 80, SpeedH = 24;
+        static readonly byte[][] SpeedLabel =
+        {
+            new byte[] { 0xB3, 0x74, 0xAB, 0xD7, 0x20, 0x78, 0x31 },   // 速度 x1 (Big5, generated)
+            new byte[] { 0xB3, 0x74, 0xAB, 0xD7, 0x20, 0x78, 0x32 },   // 速度 x2
+            new byte[] { 0xB3, 0x74, 0xAB, 0xD7, 0x20, 0x78, 0x33 },   // 速度 x3
+        };
+        static bool InSpeedButton(int mx, int my) => mx >= SpeedX && mx < SpeedX + SpeedW && my >= SpeedY && my < SpeedY + SpeedH;
+
         static void CenterOn(Obj o)
         {
             if (o == null) return;
@@ -207,6 +221,7 @@ namespace Sango2.Game.Battle
             G.Level = l;
             BattleView.DrawObjects(G.Fb, G.OriginX, Root.Data, fade);              // 0x4402D9
             BattleHud.Draw(G, Menus.Frame);                                        // 0x441212
+            if (!Menus.Any) OrigButton.Draw(G, SpeedX, SpeedY, SpeedW, SpeedH, SpeedLabel[Speed - 1], false, 4);
             Menus.Draw();
         }
 
