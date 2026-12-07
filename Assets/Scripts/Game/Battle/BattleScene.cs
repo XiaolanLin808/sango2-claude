@@ -99,6 +99,7 @@ namespace Sango2.Game.Battle
                     }
                     else
                     {
+                        _liveTicks++;
                         Objects.Broadcast(OM.Tick);                      // 0x4226AB(2)
                         Script.Vm.Tick();
                         Input();
@@ -138,7 +139,7 @@ namespace Sango2.Game.Battle
             var p = Root.Pointer;
             int mx = p.Pos.x - Root.Display.CenterX, my = p.Pos.y;
             bool click = p.Click, right = p.RightDown;
-            if (click && InSpeedButton(mx, my)) { Speed = Speed >= 3 ? 1 : Speed + 1; p.Click = false; return; }
+            if (click && InSpeedButton(mx, my)) { if (SpeedLocked) { p.Click = false; return; } Speed = Speed >= 3 ? 1 : Speed + 1; p.Click = false; return; }
             p.Click = false; p.RightDown = false;
             if (Battlefield.ScriptBusy == 1 || Battlefield.FirstTick == 1 || (BattleState.InputBits & 1) != 0) return;
             bool up = UnityEngine.Input.GetKey(KeyCode.UpArrow), down = UnityEngine.Input.GetKey(KeyCode.DownArrow);
@@ -190,7 +191,19 @@ namespace Sango2.Game.Battle
         // ---- port addition: speed button (x1 / x2 / x3), kept between battles --------------------------------------
 
         static int Speed = 1;
-        protected override float TimeScale => Speed;
+        protected override float TimeScale => SpeedLocked ? 1 : Speed;
+        // Port addition: the first 30 s of live battle always run at normal speed.
+        int _liveTicks;
+        const int LockTicks = (int)(30f * 1024f / 17f);
+        bool SpeedLocked => _liveTicks < LockTicks;
+        byte[] SpeedText()
+        {
+            if (!SpeedLocked) return SpeedLabel[Speed - 1];
+            int s = (LockTicks - _liveTicks) * 17 / 1024 + 1;
+            var t = new System.Collections.Generic.List<byte> { 0xB3, 0x74, 0xAB, 0xD7, 0x20 };
+            t.AddRange(System.Text.Encoding.ASCII.GetBytes(s + "s"));
+            return t.ToArray();
+        }
         const int SpeedX = 0x120, SpeedY = 4, SpeedW = 80, SpeedH = 24;
         static readonly byte[][] SpeedLabel =
         {
@@ -221,7 +234,7 @@ namespace Sango2.Game.Battle
             G.Level = l;
             BattleView.DrawObjects(G.Fb, G.OriginX, Root.Data, fade);              // 0x4402D9
             BattleHud.Draw(G, Menus.Frame);                                        // 0x441212
-            if (!Menus.Any) OrigButton.Draw(G, SpeedX, SpeedY, SpeedW, SpeedH, SpeedLabel[Speed - 1], false, 4);
+            if (!Menus.Any) OrigButton.Draw(G, SpeedX, SpeedY, SpeedW, SpeedH, SpeedText(), false, 4);
             Menus.Draw();
         }
 
