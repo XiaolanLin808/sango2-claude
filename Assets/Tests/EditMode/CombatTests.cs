@@ -241,7 +241,7 @@ Spell1  = #4, F1, SCROVER
             Assert.AreEqual(":", Sango2.Game.Battle.BattleHud.TimerText(10 * 120 + 7, out x));
             Assert.AreEqual(":3", Sango2.Game.Battle.BattleHud.TimerText(13 * 120, out x)); Assert.AreEqual(299, x);
             Assert.AreEqual("3:", Sango2.Game.Battle.BattleHud.TimerText(30 * 120, out x));
-            Assert.AreEqual("47", Sango2.Game.Battle.BattleHud.TimerText(47 * 120, out x)); Assert.AreEqual(0x121, x);
+            Assert.AreEqual("4:7", Sango2.Game.Battle.BattleHud.TimerText(47 * 120, out x)); Assert.AreEqual(0x121, x);
             Assert.AreEqual("99", Sango2.Game.Battle.BattleHud.TimerText(0x2E68 + 500, out _));
         }
 

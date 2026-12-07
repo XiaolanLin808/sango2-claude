@@ -193,7 +193,7 @@ namespace Sango2.Game.Battle
             if (n < 11) { x = 0x134; return n == 10 ? ":" : ((char)('0' + n)).ToString(); }
             if (n < 20) { x = 299; return ":" + (char)('0' + n % 10); }
             if (n % 10 == 0) { x = 299; return (char)('0' + n / 10) + ":"; }
-            x = 0x121; return $"{(char)('0' + n / 10)}{(char)('0' + n % 10)}";
+            x = 0x121; return $"{(char)('0' + n / 10)}:{(char)('0' + n % 10)}";   // 0x440DC3: tens, the ':' glyph, units
         }
 
         static void Timer(Gfx g, int t)
