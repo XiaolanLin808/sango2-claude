@@ -195,7 +195,17 @@ namespace Sango2.Game.Battle
         // Port addition: the first 30 s of live battle always run at normal speed.
         int _liveTicks;
         const int LockTicks = (int)(30f * 1024f / 17f);
-        bool SpeedLocked => _liveTicks < LockTicks;
+        // Either side's general retreating ends the wait for good (sticky).
+        bool _retreatSeen;
+        bool SpeedLocked
+        {
+            get
+            {
+                if (!_retreatSeen)
+                    _retreatSeen = ((Battlefield.Side0.Cmd | Battlefield.Side1.Cmd) & SideCmd.Withdraw) != 0;
+                return !_retreatSeen && _liveTicks < LockTicks;
+            }
+        }
         byte[] SpeedText()
         {
             if (!SpeedLocked) return SpeedLabel[Speed - 1];
