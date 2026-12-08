@@ -63,6 +63,45 @@ namespace Sango2.Game
                         {
                             Flags |= 8; ms.Close(this);
                             Domestic.Message(st.Player.Ruler, Domestic.NoOne);
+                        }
+
+        /// <summary>General lists 0x48AA18 (handler 0x427435) and 0x48AA78 (0x427CB8).</summary>
+        sealed class DomesticList : ListMenu
+        {
+            readonly Gfx _g; readonly bool _dev; readonly Action _close, _reopen;
+            public Menu[] Overlays = Array.Empty<Menu>();
+            List<General> _gens = new List<General>();
+
+            public DomesticList(Gfx g, bool develop, Action close, Action reopen) : base(0, 0, 140, 333)
+            {
+                _g = g; _dev = develop; _close = close; _reopen = reopen;
+                Add(new ListRowsItem(g, 17, 56, 80, 280, false));
+                Add(new ListScrollBarItem(g, 118, 42, 18, 287) { Flags = 1 });
+            }
+
+            void Colour()   // 0x4273C0
+            {
+                Disabled = new bool[_gens.Count];
+                for (int i = 0; i < _gens.Count; i++) Disabled[i] = (_gens[i].Flags & 1) != 0;
+            }
+
+            public override void Handle(int msg, MenuSystem ms)
+            {
+                switch (msg)
+                {
+                    case Msg.Create:
+                    {
+                        Flags |= 6;
+                        var st = Session.State;
+                        _gens = Lists.KingGenerals(st.Player, _dev ? 0x10000 : 0x8000, 0);
+                        Labels = new byte[_gens.Count][];
+                        for (int i = 0; i < _gens.Count; i++) Labels[i] = Trim(_gens[i].Name);
+                        Colour();
+                        Top = 0; VisibleRows = 10; RowHeight = 0x1A; Sel = 0; Count = _gens.Count;
+                        if (Count == 0)
+                        {
+                            Flags |= 8; ms.Close(this);
+                            Domestic.Message(st.Player.Ruler, Domestic.NoOne);
                             return;
                         }
                         _close();                                     // 0x423901
@@ -113,6 +152,8 @@ namespace Sango2.Game
         /// <summary>0x41EFB4: the finder 0x489DE0 with the map overlay and city panel.</summary>
         public static void OpenFinder(Gfx g, MenuSystem ms, Action<General> onPick)
         {
+            ms.Open(new GeneralTable(g, onPick));   // port: dispatch-style table of every general, sortable, 士氣 filter
+            return;
             var map = new MapOverlay(g); var city = new CityPanel(g);
             ms.Open(new FinderList(g, new Menu[] { map, city }, onPick));
             ms.Open(map); ms.Open(city);
