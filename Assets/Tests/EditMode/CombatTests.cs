@@ -112,6 +112,14 @@ Spell1  = #4, F1, SCROVER
         }
 
         [Test]
+        public void GeneralDamage_UnitlessAttackerDoesNothing()
+        {
+            var g = General(Battlefield.Side0, 10, 3, new General { Str = 80, HP = 50, MaxHP = 50 });
+            var fx = Objects.Create(10 * 0x60, 3 * 0x48, 0, 0, 100);   // a spell flame: no unit behind it (0x43EC54 returns 0)
+            Assert.AreEqual(0, CombatObjects.GeneralDamage(g.Obj, fx));
+        }
+
+        [Test]
         public void GaugeRate_TacticLevels()
         {
             var s = Battlefield.Side0; s.Gen = new General { Str = 90, Int = 60 };

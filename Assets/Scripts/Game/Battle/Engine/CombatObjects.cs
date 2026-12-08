@@ -350,7 +350,10 @@ namespace Sango2.Game.Battle.Engine
         public static int GeneralDamage(Obj victim, Obj atk)
         {
             var a = U(atk);
-            if (a == null) return 1;
+            // 0x43EC54: an attacker with no unit (a spell flame, an explosion) or a victim with none does no hit damage; the
+            // spell scripts apply their own (halving) damage through Hurt. Returning 1 here made every fire object that
+            // overlapped a general cost it 1 HP per tick, which killed generals standing in fire.
+            if (a == null || U(victim) == null) return 0;
             if (!Battlefield.IsGeneral(a))
             {
                 int c = a.Side.Power;
