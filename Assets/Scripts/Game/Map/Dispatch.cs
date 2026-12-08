@@ -757,39 +757,19 @@ namespace Sango2.Game.Map
     /// </summary>
     sealed class GeneralTable : GenListMenu
     {
-        static readonly byte[] Morale = { 0xA4, 0x68, 0xAE, 0xF0 };   // 士氣 (Big5, generated)
-        static readonly byte[] All = { 0xA5, 0xFE, 0xB3, 0xA1 };      // 全部 (Big5, generated)
-        static readonly int[] Steps = { 0, 50, 70, 90 };
         static readonly int[,] Cols = { { 0, 0x30, 0 }, { 0x48, 0x68, 1 }, { 0x80, 0xA0, 2 }, { 0xB8, 0xD8, 3 }, { 0xF0, 0x110, 4 },
             { 0x128, 0x148, 5 }, { 0x160, 0x180, 6 }, { 0x198, 0x1B8, 7 }, { 0x1D0, 0x1F0, 8 }, { 0x208, 0x228, 9 } };
 
         static byte[] B(string s) => System.Text.Encoding.ASCII.GetBytes(s);
-        readonly Gfx _g; readonly System.Action<General> _pick; readonly Chip _chip;
-        List<General> _all = new List<General>();
-        int _step, _lastCol = -1;
+        readonly Gfx _g; readonly System.Action<General> _pick;
+        int _lastCol = -1;
 
         public GeneralTable(Gfx g, System.Action<General> pick) : base(0, 147, 640, 261)
         {
-            _g = g; _pick = pick; _chip = new Chip(this);
+            _g = g; _pick = pick;
             Add(new Rows(this));
             Add(new SortHeader(this));
             Add(new ListScrollBarItem(g, 5, 5, 0x12, 0xFD) { Flags = 1 });
-        }
-
-        byte[] ChipText()
-        {
-            var t = new List<byte>(Morale); t.Add(0x20);
-            if (_step == 0) t.AddRange(All);
-            else t.AddRange(System.Text.Encoding.ASCII.GetBytes(Steps[_step] + "+"));
-            return t.ToArray();
-        }
-
-        void Refilter()
-        {
-            var keep = new List<General>();
-            foreach (var x in _all) if (x.Spirit >= Steps[_step]) keep.Add(x);
-            SetList(keep, 10, 0x16);
-            if (_lastCol >= 0) GenText.Sort(this, _lastCol);
         }
 
         void SortBy(int col)
@@ -803,11 +783,9 @@ namespace Sango2.Game.Map
             switch (msg)
             {
                 case Msg.Create:
-                    _all = Lists.KingGenerals(Session.State.Player, 1, 2);
-                    Refilter();
+                    SetList(Lists.KingGenerals(Session.State.Player, 1, 2), 10, 0x16);
                     Flags |= 2;
                     SlideIn(0, 400, 0, -0x50);
-                    ms.Open(_chip);
                     return;
                 case Msg.Draw:
                     _g.Panel(CurX + 4, CurY + 4, 0x278, 0xFD);
@@ -816,7 +794,6 @@ namespace Sango2.Game.Map
                 case Msg.Tick: Animate(ms); return;
                 case Msg.CloseRequest:
                     CloseWithSlide(0, 4, 0, 0x32);
-                    ms.Broadcast(_chip, Msg.CloseRequest);
                     return;
                 case Msg.Activate: return;
             }
@@ -875,18 +852,19 @@ namespace Sango2.Game.Map
         sealed class SortHeader : MenuItem
         {
             readonly GeneralTable _t;
-            public SortHeader(GeneralTable t) : base(0x46, 0x0C, 0x22C, 0x14) { _t = t; }
+            public SortHeader(GeneralTable t) : base(0x46, 0x02, 0x22C, 0x20) { _t = t; }
             public override void Handle(int msg, MenuSystem ms)
             {
                 switch (msg)
                 {
-                    case Msg.Draw: { var r = ScreenRect; _t._g.Text(r.X, r.Y, ExeStrings.DispatchHeader, Gfx.White, Gfx.Grey, 4); return; }
+                    case Msg.Draw: { var r = ScreenRect; _t._g.Text(r.X, r.Y + 10, ExeStrings.DispatchHeader, Gfx.White, Gfx.Grey, 4); return; }
                     case Msg.Mouse:
                     {
                         if (!ms.Event.LeftClick || !Contains(ms.Event.X, ms.Event.Y)) return;
                         int dx = ms.Event.X - ScreenRect.X;
-                        for (int i = 0; i < Cols.GetLength(0); i++)
-                            if (dx >= Cols[i, 0] && dx <= Cols[i, 1]) { _t.SortBy(Cols[i, 2]); return; }
+                        int c = 0;
+                        for (int i = 1; i < Cols.GetLength(0); i++) if (dx >= Cols[i, 0] - 8) c = i;   // no dead gaps between the labels
+                        _t.SortBy(Cols[c, 2]);
                         return;
                     }
                 }
@@ -894,42 +872,6 @@ namespace Sango2.Game.Map
             }
         }
 
-        /// <summary>The 士氣 filter button, floating just above the table.</summary>
-        sealed class Chip : Menu
-        {
-            readonly GeneralTable _t;
-            public Chip(GeneralTable t) : base(486, 118, 150, 26) { _t = t; Add(new Btn(t)); }
-            public override void Handle(int msg, MenuSystem ms)
-            {
-                switch (msg)
-                {
-                    case Msg.Create: Flags |= 6; return;
-                    case Msg.CloseRequest: CloseWithSlide(0, 0, 0, 0); return;
-                }
-                base.Handle(msg, ms);
-            }
-            sealed class Btn : MenuItem
-            {
-                readonly GeneralTable _t;
-                public Btn(GeneralTable t) : base(0, 0, 150, 26) { _t = t; }
-                public override void Handle(int msg, MenuSystem ms)
-                {
-                    switch (msg)
-                    {
-                        case Msg.Draw:
-                        {
-                            var r = ScreenRect;
-                            OrigButton.Draw(_t._g, r.X, r.Y, W, H, _t.ChipText(), Contains(ms.Event.X, ms.Event.Y), 4);
-                            return;
-                        }
-                        case Msg.Mouse:
-                            if (ms.Event.LeftClick && Contains(ms.Event.X, ms.Event.Y)) { _t._step = (_t._step + 1) % Steps.Length; _t.Refilter(); }
-                            return;
-                    }
-                    base.Handle(msg, ms);
-                }
-            }
-        }
     }
 
     /// <summary>Column header (0x414090 / 0x415708): draws the header in font 4, a left click sorts by the column under it.</summary>
