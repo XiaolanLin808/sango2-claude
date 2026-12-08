@@ -202,7 +202,8 @@ namespace Sango2.Game.Battle
             get
             {
                 if (!_retreatSeen)
-                    _retreatSeen = ((Battlefield.Side0.Cmd | Battlefield.Side1.Cmd) & SideCmd.Withdraw) != 0;
+                    _retreatSeen = ((Battlefield.Side0.Cmd | Battlefield.Side1.Cmd) & SideCmd.Withdraw) != 0
+                        || (Battlefield.Side0.Cmd & SideCmd.AllOut) != 0;   // the player's 全軍突擊 also ends the wait
                 return !_retreatSeen && _liveTicks < LockTicks;
             }
         }
