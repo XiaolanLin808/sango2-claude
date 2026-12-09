@@ -115,7 +115,8 @@ namespace Sango2.Game.Model
         static void Join(King k, General g, City c)
         {
             YearEnd.Employ(St.Sc, St.Player, k, g, c);   // 0x4230ED
-            YearEnd.RecruitExp(St.Player, g);              // 0x426B44
+            if (k == St.Player) Rules.ResetToLevel1(g);    // port: our searched recruits start at level 1 (surrendered captives keep theirs)
+            else YearEnd.RecruitExp(St.Player, g);         // 0x426B44
         }
 
         /// <summary>0x408EE2.</summary>
@@ -333,6 +334,7 @@ namespace Sango2.Game.Model
 
         static void ExpPush(King k, King player)   // 0x402128
         {
+            if (k == player) return;   // port: the player's generals get no year-end exp
             int pc = player.YearCounter, pn = KingStats.CountEmployed(player);
             int kc = k.YearCounter, kn = KingStats.CountEmployed(k);
             if (pn == 0 || kn == 0) return;
@@ -348,6 +350,7 @@ namespace Sango2.Game.Model
 
         static void ExpCatchUp(King k, King player)   // 0x40221F
         {
+            if (k == player) return;   // port: the player's generals get no year-end exp
             if (player.Generals.Count == 0) return;
             var L = Lists.KingGenerals(player, 1, 2);
             int n = L.Count / 2; if (n < 2) n = 1;

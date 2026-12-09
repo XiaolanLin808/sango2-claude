@@ -79,6 +79,19 @@ namespace Sango2.Game.Model
             }
         }
 
+        /// <summary>Port addition: a recruit of ours starts over at level 1 (caps, skills and gauges recomputed; item bonuses kept).</summary>
+        public static void ResetToLevel1(General g)
+        {
+            int oHP = g.MaxHP, cHP = MaxHP(g), oMP = g.MaxMP, cMP = MaxMP(g);
+            g.Level = 1; g.Exp = ExpForLevel(1);
+            g.InfantryMax = (short)SoldiersA(g); g.CavalryMax = (short)SoldiersB(g);
+            g.Infantry = g.InfantryMax; g.Cavalry = g.CavalryMax;
+            g.MaxHP = (short)(MaxHP(g) + (oHP - cHP)); g.MaxMP = (short)(MaxMP(g) + (oMP - cMP));
+            g.HP = g.MaxHP; g.MP = g.MaxMP;
+            System.Array.Clear(g.Skills, 0, g.Skills.Length); System.Array.Clear(g.WiseSkills, 0, g.WiseSkills.Length);
+            LearnSkills(g, 1);
+        }
+
         /// <summary>Learned skills for levels 1..level (0x40A183 / 0x40A227).</summary>
         public static void LearnSkills(General g, int level)
         {

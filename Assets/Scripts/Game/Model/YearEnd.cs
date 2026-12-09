@@ -88,7 +88,8 @@ namespace Sango2.Game.Model
             Scenario.SetFreeInCity(g, target);
             g.Status = GenStatus.Free;
             Employ(st.Sc, st.Player, k, g, target);                       // 0x4230ED
-            RecruitExp(st.Player, g);                                     // 0x426B44
+            if (k == st.Player) Rules.ResetToLevel1(g);                   // port: joining relatives of ours start at level 1
+            else RecruitExp(st.Player, g);                                // 0x426B44
             if (k == st.Player)
             {
                 st.BloodJoins.Add((g, rel));                              // 0x4A68E8 table; script 10 (0x41F740)
