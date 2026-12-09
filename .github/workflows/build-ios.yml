@@ -8,6 +8,8 @@ on:
     paths-ignore: ['**.md', 'docs/**']
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * *'   # the nightly run includes the simulator smoke test
 
 concurrency:
   group: build-ios-${{ github.ref }}
@@ -15,6 +17,8 @@ concurrency:
 
 env:
   UNITY_VERSION: 6000.2.14f1
+  # The simulator build + play-through is slow: only manual and nightly runs do it, normal pushes just make the IPA.
+  SMOKE: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' }}
 
 jobs:
   export:
@@ -49,13 +53,13 @@ jobs:
           targetPlatform: iOS
           buildMethod: Sango2Build.ExportIos
           # Also export a Simulator project for the smoke test, in the same Unity run (one activation).
-          customParameters: -sango2Simulator -sango2BuildNumber ${{ github.run_number }}
+          customParameters: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && '-sango2Simulator ' || '' }}-sango2BuildNumber ${{ github.run_number }}
       - name: Pack Xcode project
         # tar keeps symlinks and executable bits that upload-artifact would lose.
         run: |
           sudo chown -R "$(id -u):$(id -g)" Builds
-          test -d Builds/iOS && test -d Builds/iOS-sim
-          tar -czf xcode-project.tgz -C Builds iOS iOS-sim
+          test -d Builds/iOS
+          if [ "$SMOKE" = "true" ]; then test -d Builds/iOS-sim && tar -czf xcode-project.tgz -C Builds iOS iOS-sim; else tar -czf xcode-project.tgz -C Builds iOS; fi
           du -h xcode-project.tgz
       - uses: actions/upload-artifact@v4
         with:
@@ -105,6 +109,7 @@ jobs:
       # Smoke test: run the app in the iOS Simulator (landscape) and keep a screenshot plus the app's own
       # log (Documents/sango2.log). The game data ships in the app, so the expected screen is the title (35 s in).
       - name: Simulator smoke test
+        if: env.SMOKE == 'true'
         run: |
           set -euo pipefail
           cd iOS-sim
@@ -140,7 +145,7 @@ jobs:
           cp "$DATA/Documents/sango2.log" "$GITHUB_WORKSPACE/smoke/playthrough.log" || echo "no playthrough log"
           grep -E "dev args|scene ->|perf:" "$GITHUB_WORKSPACE/smoke/playthrough.log" || true
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && env.SMOKE == 'true'
         with:
           name: simulator-smoke
           path: smoke/
